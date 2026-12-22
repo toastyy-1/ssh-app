@@ -1,8 +1,8 @@
 # Builds, signs and publishes Tern. docs/RELEASE.md explains the set-up.
 #
 #   plan ─┬─> build ──> sign ─┬─> publish ──> deploy      signing is set up
-#         └─> test ───────────┘
-#      └───> empty-page ─────────────────────┘            no signing yet, no release yet
+#         ├─> test ───────────┘                 ▲
+#         └─> empty-page ───────────────────────┘         no signing yet, no release yet
 #
 # `build` runs the package plugins and the code of the dependencies, so it gets no secrets.
 # `sign` gets the secrets, so it runs only Apple's tools and scripts/ci.
@@ -27,7 +27,7 @@ defaults:
     shell: bash # with -e and pipefail
 
 env:
-  DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+  DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
 
 jobs:
   plan:
@@ -79,7 +79,7 @@ jobs:
     name: Build without signing
     needs: plan
     if: needs.plan.outputs.mode != 'none'
-    runs-on: xcode-27
+    runs-on: macos-26
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -112,7 +112,7 @@ jobs:
   sign:
     name: Sign and check
     needs: [plan, build]
-    runs-on: xcode-27
+    runs-on: macos-26
     timeout-minutes: 30
     environment: release
     env:

@@ -70,22 +70,14 @@ jobs:
           swift test
 
   app:
-    name: App (${{ matrix.runner }})
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - runner: xcode-27
-            xcode: "27.2"
-            destination: platform=iOS Simulator,name=iPhone 18 Pro,OS=27.2
-          - runner: macos-26
-            xcode: "26.6"
-            destination: platform=iOS Simulator,name=iPhone 17 Pro
-    runs-on: ${{ matrix.runner }}
+    name: App (iOS simulator)
+    # `xcode-27` has Xcode 27, but in December 2026 GitHub did not give this repository a machine of that type.
+    # The app needs no API that is newer than iOS 26, and a build with the iOS 26 SDK also runs on iOS 27.
+    runs-on: macos-26
     timeout-minutes: 60
     env:
-      DEVELOPER_DIR: /Applications/Xcode_${{ matrix.xcode }}.app/Contents/Developer
-      DESTINATION: ${{ matrix.destination }}
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      DESTINATION: platform=iOS Simulator,name=iPhone 17 Pro
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -123,7 +115,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: screenshots-${{ matrix.runner }}
+          name: screenshots
           path: App/build/screenshots
           if-no-files-found: ignore
           retention-days: 7
