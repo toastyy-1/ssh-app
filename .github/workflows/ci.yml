@@ -70,10 +70,14 @@ jobs:
           swift test
 
   app:
-    name: App (iOS simulator)
-    # `xcode-27` has Xcode 27, but in December 2026 GitHub did not give this repository a machine of that type.
-    # The app needs no API that is newer than iOS 26, and a build with the iOS 26 SDK also runs on iOS 27.
-    runs-on: macos-26
+    name: App (${{ matrix.runner }})
+    # GitHub is often short of arm64 Macs. The Intel Macs are another pool, so one of the two gives an early result.
+    # Xcode 26.6 is sufficient: the app needs no API that is newer than iOS 26, and the build also runs on iOS 27.
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-26, macos-26-intel]
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
@@ -115,7 +119,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: screenshots
+          name: screenshots-${{ matrix.runner }}
           path: |
             App/build/screenshots
             App/build.log

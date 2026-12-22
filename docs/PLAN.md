@@ -42,7 +42,7 @@ Main conclusions:
 
 | Topic | Decision | Reason |
 |---|---|---|
-| Minimum system | iOS 26 | Liquid Glass and ML-KEM in CryptoKit. Built with Xcode 26.6, because GitHub has no free Xcode 27 machine for this repository. Such a build also runs on iOS 27. |
+| Minimum system | iOS 26 | Liquid Glass and ML-KEM in CryptoKit. Built with Xcode 26.6, which is on more GitHub machines than Xcode 27. Such a build also runs on iOS 27. |
 | UI | SwiftUI; UIKit only for the terminal view and key input | System look, less code |
 | SSH | Apple `swift-nio-ssh` 0.15.5, vendored, with a small patch | Memory-safe Swift, modern algorithms only, maintained by Apple. libssh2 and libssh are C code. |
 | Terminal | `SwiftTerm`, exact version | Memory-safe Swift, MIT licence, mature. libghostty is faster, but it is a large non-Swift binary that parses hostile bytes. |
