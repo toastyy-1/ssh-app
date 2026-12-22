@@ -69,7 +69,7 @@ public struct SSHChallenge: Hashable, Sendable {
 
 /// Answers the questions of a connection. All functions can take as long as the user needs.
 public protocol SSHConnectionDelegate: Sendable {
-    /// Called for the first key exchange and again for each re-key. Return false to stop.
+    /// Called one time for each connection. A re-key with another key fails without a question. Return false to stop.
     func trusts(_ key: PresentedHostKey) async -> Bool
     /// `available` is what the server accepts now. `rejected` counts the credentials that the server refused or that were only one step of several. Return nil to stop.
     func nextCredential(available: Set<SSHAuthMethod>, rejected: Int) async -> SSHCredential?

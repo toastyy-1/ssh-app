@@ -149,7 +149,7 @@ final class ConnectionHandler: ChannelInboundHandler {
         if let question {
             self.question = nil
             question.task.cancel()
-
+            question.abandon(reason ?? .cancelled)
         }
         result.complete(.failure(reason ?? .cancelled))
         for waiter in endWaiters { waiter.complete(.success(reason)) }
