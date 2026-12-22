@@ -1261,6 +1261,17 @@ extension SSHConnectionStateMachine {
         }
     }
 
+    /// TERN PATCH: whether a new key exchange is open and we did not send NEWKEYS yet.
+    var isExchangingNewKeys: Bool {
+        switch self.state {
+        case .receivedKexInitWhenActive, .sentKexInitWhenActive, .rekeying, .rekeyingReceivedNewKeysState:
+            return true
+        case .idle, .sentVersion, .keyExchange, .receivedNewKeys, .sentNewKeys, .userAuthentication, .active,
+            .rekeyingSentNewKeysState, .receivedDisconnect, .sentDisconnect:
+            return false
+        }
+    }
+
     var disconnected: Bool {
         switch self.state {
         case .receivedDisconnect, .sentDisconnect:

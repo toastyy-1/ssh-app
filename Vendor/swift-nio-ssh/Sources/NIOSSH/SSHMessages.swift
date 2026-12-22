@@ -1757,6 +1757,20 @@ internal struct SSHMultiMessage {
     }
 }
 
+extension SSHMultiMessage {
+    /// TERN PATCH: whether this message must wait while a new key exchange is open.
+    var belongsToConnectionProtocol: Bool {
+        switch self._first {
+        case .globalRequest, .requestSuccess, .requestFailure, .channelOpen, .channelOpenConfirmation,
+            .channelOpenFailure, .channelWindowAdjust, .channelData, .channelExtendedData, .channelEOF, .channelClose,
+            .channelRequest, .channelSuccess, .channelFailure:
+            return true
+        default:
+            return false
+        }
+    }
+}
+
 extension SSHMultiMessage: RandomAccessCollection {
     struct Index {
         fileprivate var _baseIndex: UInt8

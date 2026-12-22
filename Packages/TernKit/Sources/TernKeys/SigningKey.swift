@@ -12,6 +12,15 @@ public struct SigningKey: Sendable {
         self.nioKey = nioKey
     }
 
+    public init(_ key: SoftwareKey) {
+        switch key.material {
+        case .ed25519(let key): self.init(nioKey: NIOSSHPrivateKey(ed25519Key: key))
+        case .p256(let key): self.init(nioKey: NIOSSHPrivateKey(p256Key: key))
+        case .p384(let key): self.init(nioKey: NIOSSHPrivateKey(p384Key: key))
+        case .p521(let key): self.init(nioKey: NIOSSHPrivateKey(p521Key: key))
+        }
+    }
+
     public init(ed25519 key: Curve25519.Signing.PrivateKey) {
         self.init(nioKey: NIOSSHPrivateKey(ed25519Key: key))
     }
