@@ -98,7 +98,9 @@ jobs:
             -derivedDataPath build -skipPackagePluginValidation -skipMacroValidation \
             -onlyUsePackageVersionsFromResolvedFile \
             CODE_SIGN_IDENTITY=- COMPILER_INDEX_STORE_ENABLE=NO > build.log 2>&1 \
-            || { grep -E "error:|error :|fatal|Stack dump|Command .* failed" build.log | sort -u | head -150 || true; tail -40 build.log; exit 1; }
+            || { grep -E "error:|error :|fatal|Stack dump|Command .* failed" build.log | sort -u | head -150 || true
+                 grep -n -A40 "Stack dump:" build.log | cut -c1-600 | head -90 || true
+                 tail -25 build.log; exit 1; }
           grep -E "warning:" build.log | grep "/App/" | sort -u | head -50 || true
       - name: Test
         working-directory: App
