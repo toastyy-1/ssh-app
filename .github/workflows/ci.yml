@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "claude/**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+
+jobs:
+  app:
+    name: App (iOS simulator)
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Versions
+        run: xcodebuild -version && swift --version && xcrun simctl list devices available | grep iPhone
+      - name: Build
+        working-directory: App
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing \
+            -project Tern.xcodeproj -scheme Tern \
+            -destination 'platform=iOS Simulator,name=iPhone 18 Pro,OS=27.2' \
+            -derivedDataPath build -skipPackagePluginValidation -skipMacroValidation \
+            -onlyUsePackageVersionsFromResolvedFile \
+            CODE_SIGN_IDENTITY=- COMPILER_INDEX_STORE_ENABLE=NO > build.log 2>&1 \
+            || { grep -E "error:|error :|fatal" build.log | sort -u | head -100; tail -30 build.log; exit 1; }
+          grep -E "warning:" build.log | grep "/App/" | sort -u | head -50 || true
+      - name: Test
+        working-directory: App
+        run: |
+          set -o pipefail
+          xcodebuild test-without-building \
+            -project Tern.xcodeproj -scheme Tern \
+            -destination 'platform=iOS Simulator,name=iPhone 18 Pro,OS=27.2' \
+            -derivedDataPath build -resultBundlePath build/result.xcresult > test.log 2>&1 \
+            || { grep -E "error:|failed|✘|Testing failed" test.log | sort -u | head -100; tail -30 test.log; exit 1; }
+          grep -E "Executed|Test run with|TEST" test.log | tail -8
+      - name: Export screenshots
+        if: always()
+        working-directory: App
+        run: |
+          xcrun xcresulttool export attachments --path build/result.xcresult --output-path build/screenshots || true
+          ls -la build/screenshots || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: screenshots
+          path: App/build/screenshots
+          if-no-files-found: ignore
+          retention-days: 7

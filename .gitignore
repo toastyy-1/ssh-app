@@ -1,0 +1,13 @@
+.build/
+.swiftpm/
+DerivedData/
+build/
+xcuserdata/
+*.xcuserstate
+.DS_Store
+# Signing material must never be committed
+*.p8
+*.p12
+*.cer
+*.mobileprovision
+*.keychain-db
