@@ -17,7 +17,7 @@
 | Hostile or compromised server | Memory-safe parsers with size limits. No agent forwarding. No clipboard read. Clipboard write is off by default. Server text is cleaned before it appears outside the terminal. File names from the server cannot escape the download folder. |
 | Person who takes a locked phone | iOS Data Protection (`complete`), Keychain items that need a passcode, vault key behind user presence. |
 | Person who holds an unlocked phone | App lock needs Face ID or the passcode. The vault key is not in memory while the app is locked. Open sessions stay alive but are covered. |
-| Another app on the phone | iOS sandbox. Keychain without shared access groups. Clipboard items are local and expire. |
+| Another app on the phone | iOS sandbox. Keyboards from other apps are refused, because they can read passwords and commands. Keychain without shared access groups. Clipboard items are local and expire. |
 | Cloud or backup leak | Nothing is in a cloud. Files are excluded from backup. Keychain items do not move to another device. |
 | Supply-chain attacker | Exact versions, committed lock file, vendored SSH core, Actions pinned by commit, signing secrets only on `main`. |
 
