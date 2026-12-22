@@ -11,3 +11,6 @@ xcuserdata/
 *.cer
 *.mobileprovision
 *.keychain-db
+
+# Local agent worktrees
+.claude/worktrees/

@@ -13,14 +13,66 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
-
 jobs:
+  kit-linux:
+    name: TernKit (Linux, real OpenSSH)
+    runs-on: ubuntu-24.04
+    container: swift:6.3.3-noble
+    timeout-minutes: 45
+    env:
+      # Tag V_10_6_P2. The runner's own OpenSSH is too old for ML-KEM.
+      OPENSSH_COMMIT: d449e662b6b8b8cb20e852d8084c269af1c5e8f1
+      TERN_SSHD: /opt/openssh/sbin/sshd
+      TERN_SFTP_SERVER: /opt/openssh/libexec/sftp-server
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install packages
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq autoconf automake make gcc libssl-dev libpam0g-dev zlib1g-dev openssh-client tmux passwd
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: openssh
+        with:
+          path: /opt/openssh
+          key: openssh-${{ env.OPENSSH_COMMIT }}-noble
+      - name: Build OpenSSH
+        if: steps.openssh.outputs.cache-hit != 'true'
+        run: |
+          git init -q /tmp/openssh && cd /tmp/openssh
+          git fetch -q --depth 1 https://github.com/openssh/openssh-portable "$OPENSSH_COMMIT"
+          git checkout -q FETCH_HEAD
+          autoreconf
+          ./configure --prefix=/opt/openssh --with-pam > /dev/null
+          make -j4 > /dev/null && make install-nokeys > /dev/null
+      - name: Test the patched NIOSSH
+        working-directory: Vendor/swift-nio-ssh
+        run: swift test
+      - name: Test TernKit
+        working-directory: Packages/TernKit
+        run: |
+          mkdir -p /run/sshd /var/empty
+          id sshd >/dev/null 2>&1 || useradd --system --home-dir /run/sshd --shell /usr/sbin/nologin sshd
+          swift test
+
   app:
-    name: App (iOS simulator)
-    runs-on: xcode-27
+    name: App (${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: xcode-27
+            xcode: "27.2"
+            destination: platform=iOS Simulator,name=iPhone 18 Pro,OS=27.2
+          - runner: macos-26
+            xcode: "26.6"
+            destination: platform=iOS Simulator,name=iPhone 17 Pro
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_${{ matrix.xcode }}.app/Contents/Developer
+      DESTINATION: ${{ matrix.destination }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -33,7 +85,7 @@ jobs:
           set -o pipefail
           xcodebuild build-for-testing \
             -project Tern.xcodeproj -scheme Tern \
-            -destination 'platform=iOS Simulator,name=iPhone 18 Pro,OS=27.2' \
+            -destination "$DESTINATION" \
             -derivedDataPath build -skipPackagePluginValidation -skipMacroValidation \
             -onlyUsePackageVersionsFromResolvedFile \
             CODE_SIGN_IDENTITY=- COMPILER_INDEX_STORE_ENABLE=NO > build.log 2>&1 \
@@ -45,7 +97,7 @@ jobs:
           set -o pipefail
           xcodebuild test-without-building \
             -project Tern.xcodeproj -scheme Tern \
-            -destination 'platform=iOS Simulator,name=iPhone 18 Pro,OS=27.2' \
+            -destination "$DESTINATION" \
             -derivedDataPath build -resultBundlePath build/result.xcresult > test.log 2>&1 \
             || { grep -E "error:|failed|✘|Testing failed" test.log | sort -u | head -100; tail -30 test.log; exit 1; }
           grep -E "Executed|Test run with|TEST" test.log | tail -8
@@ -58,7 +110,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: screenshots
+          name: screenshots-${{ matrix.runner }}
           path: App/build/screenshots
           if-no-files-found: ignore
           retention-days: 7
