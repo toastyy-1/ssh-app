@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="{{CSP}}">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light dark">
+<title>Tern for iPhone</title>
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<style>
+:root {
+  color-scheme: light dark;
+  --page: #f5f5f7; --card: #fff; --text: #1d1d1f; --soft: #6e6e73; --line: #d2d2d7; --tint: #0071e3; --link: #0066cc;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --page: #000; --card: #1c1c1e; --text: #f5f5f7; --soft: #a1a1a6; --line: #38383a; --link: #4fb0ff; }
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: var(--page); color: var(--text);
+  font: 17px/1.47 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Helvetica Neue", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%;
+  padding: max(56px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(40px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+}
+main, footer { max-width: 440px; margin: 0 auto; }
+header { text-align: center; }
+.icon { display: block; width: 120px; height: 120px; margin: 0 auto 22px; border-radius: 27px; box-shadow: 0 10px 30px rgb(0 0 0 / .18); }
+h1 { font-size: 40px; line-height: 1.1; font-weight: 700; letter-spacing: -.022em; }
+.lead { margin-top: 10px; font-size: 21px; line-height: 1.35; letter-spacing: -.01em; color: var(--soft); text-wrap: balance; }
+.button {
+  display: block; margin: 30px auto 0; padding: 16px 24px; border-radius: 999px;
+  background: var(--tint); color: #fff; font-size: 19px; font-weight: 600; text-align: center; text-decoration: none;
+}
+.button:hover { filter: brightness(1.08); }
+.button:active { filter: brightness(.92); }
+.build { margin-top: 14px; font-size: 14px; color: var(--soft); text-align: center; }
+.card { margin-top: 32px; padding: 22px 24px; border-radius: 22px; background: var(--card); }
+h2 { font-size: 19px; line-height: 1.3; font-weight: 600; letter-spacing: -.01em; }
+.card p { margin-top: 6px; color: var(--soft); font-size: 15px; }
+ol { list-style: none; margin-top: 14px; counter-reset: step; }
+ol li { counter-increment: step; position: relative; padding: 0 0 14px 42px; min-height: 42px; }
+ol li::before {
+  content: counter(step); position: absolute; left: 0; top: -1px; width: 28px; height: 28px; border-radius: 50%;
+  background: var(--page); color: var(--text); font-size: 15px; font-weight: 600; line-height: 28px; text-align: center;
+}
+ol li:last-child { padding-bottom: 0; }
+ol small { display: block; color: var(--soft); font-size: 14px; line-height: 1.4; }
+.notes { margin-top: 10px; padding-left: 18px; font-size: 15px; overflow-wrap: anywhere; }
+.notes li { margin-top: 4px; }
+.scan { text-align: center; }
+.scan svg { display: block; width: 168px; height: 168px; margin: 18px auto 4px; padding: 12px; border-radius: 16px; background: #fff; shape-rendering: crispEdges; }
+a { color: var(--link); text-decoration: none; }
+a:hover { text-decoration: underline; }
+a.button:hover { text-decoration: none; }
+:focus-visible { outline: 3px solid var(--link); outline-offset: 3px; }
+.button:focus-visible { border-radius: 999px; }
+footer, .build { text-wrap: balance; }
+footer { margin-top: 32px; font-size: 12px; line-height: 1.5; color: var(--soft); text-align: center; }
+footer p + p { margin-top: 10px; }
+.links a { display: inline-block; padding: 6px 9px; font-size: 14px; }
+code { font: 11px/1.5 ui-monospace, "SF Mono", Menlo, monospace; overflow-wrap: anywhere; }
+/* The script sets data-device. Without the script, both parts are visible. */
+[data-device="iphone"] .elsewhere, [data-device="other"] .iphone { display: none; }
+@media (max-width: 360px) { h1 { font-size: 34px; } .lead { font-size: 19px; } .card { padding: 20px; } }
+</style>
+<script>
+(function () {
+  var isIPhone = /iPhone/.test(navigator.userAgent);
+  // Safari says "Macintosh" if the user asked for the desktop site. Then both parts stay visible.
+  var isUnclear = /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
+  if (!isUnclear) document.documentElement.dataset.device = isIPhone ? "iphone" : "other";
+})();
+</script>
+</head>
+<body>
+<main>
+  <header>
+    <img class="icon" src="icon.png" width="120" height="120" alt="">
+    <h1>Tern</h1>
+    <p class="lead">A private, secure SSH terminal for your iPhone.</p>
+  </header>
+
+  <!-- if build -->
+  <a class="button iphone" href="{{INSTALL_URL}}">Install</a>
+  <p class="build">Version {{VERSION}} ({{BUILD}}) · <time datetime="{{PUBLISHED_AT}}">{{DATE}}</time> · {{SIZE}}</p>
+  <!-- end -->
+  <!-- if no-build -->
+  <section class="card">
+    <h2>No build yet</h2>
+    <p>The first version of Tern is not published yet. Come back to this page later. The address stays the same.</p>
+  </section>
+  <!-- end -->
+
+  <section class="card scan elsewhere">
+    <h2>Open this page on your iPhone</h2>
+    <p>Point the iPhone camera at the code.</p>
+    <svg viewBox="0 0 29 29" role="img" aria-label="QR code with the address of this page"><path stroke="#000" d="M0 0.5h7m1 0h2m1 0h1m1 0h5m4 0h7m-29 1h1m5 0h1m1 0h2m2 0h3m1 0h1m2 0h2m1 0h1m5 0h1m-29 1h1m1 0h3m1 0h1m1 0h1m1 0h1m1 0h2m5 0h1m2 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m3 0h3m1 0h4m1 0h2m1 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m1 0h1m1 0h1m2 0h2m2 0h3m2 0h1m1 0h3m1 0h1m-29 1h1m5 0h1m2 0h2m2 0h2m1 0h1m1 0h1m3 0h1m5 0h1m-29 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-19 1h3m1 0h1m3 0h2m-20 1h1m2 0h13m1 0h5m2 0h1m1 0h3m-27 1h1m2 0h1m1 0h1m1 0h2m3 0h2m1 0h3m1 0h1m1 0h2m1 0h2m-28 1h1m4 0h4m2 0h2m1 0h2m10 0h1m-27 1h1m4 0h1m3 0h1m2 0h1m1 0h1m1 0h3m3 0h4m2 0h1m-28 1h1m2 0h4m1 0h1m2 0h4m4 0h1m1 0h1m5 0h1m-29 1h1m1 0h2m4 0h1m1 0h1m1 0h1m2 0h4m2 0h8m-27 1h2m2 0h2m1 0h2m3 0h2m2 0h4m1 0h2m1 0h1m1 0h1m-29 1h1m2 0h3m1 0h1m2 0h1m2 0h2m1 0h1m2 0h1m1 0h2m1 0h1m1 0h1m1 0h1m-28 1h3m1 0h3m1 0h1m1 0h1m3 0h1m4 0h1m2 0h1m1 0h1m-26 1h4m6 0h3m2 0h1m2 0h4m2 0h1m1 0h2m-28 1h2m1 0h1m1 0h2m1 0h1m1 0h6m3 0h3m3 0h1m2 0h1m-29 1h2m3 0h1m3 0h3m1 0h1m2 0h1m4 0h1m1 0h1m1 0h2m-27 1h2m2 0h1m1 0h1m5 0h2m2 0h3m1 0h8m-20 1h1m1 0h1m2 0h1m1 0h4m1 0h1m3 0h2m-26 1h7m1 0h3m1 0h2m1 0h1m3 0h2m1 0h1m1 0h2m-26 1h1m5 0h1m1 0h2m1 0h1m1 0h1m2 0h2m2 0h1m3 0h1m3 0h1m-29 1h1m1 0h3m1 0h1m1 0h1m4 0h1m2 0h1m2 0h7m2 0h1m-29 1h1m1 0h3m1 0h1m1 0h1m1 0h1m2 0h4m3 0h1m7 0h1m-29 1h1m1 0h3m1 0h1m3 0h1m1 0h2m1 0h1m1 0h3m1 0h1m1 0h2m1 0h3m-29 1h1m5 0h1m2 0h1m1 0h2m2 0h2m2 0h1m1 0h1m2 0h3m1 0h1m-29 1h7m1 0h3m2 0h4m3 0h1m3 0h2"/></svg>
+  </section>
+
+  <!-- if build -->
+  <section class="card iphone">
+    <h2>How to install</h2>
+    <ol>
+      <li>Tap Install.<small>Use Safari for the best result.</small></li>
+      <li>Confirm.<small>iOS asks if you want to install Tern.</small></li>
+      <li>Open the Home Screen.<small>Tern appears there and loads. For an update, close Tern first if it is open.</small></li>
+    </ol>
+  </section>
+
+  <section class="card">
+    <h2>What’s new</h2>
+    <ul class="notes">
+{{NOTES}}
+    </ul>
+  </section>
+  <!-- end -->
+</main>
+<footer>
+  <p>Tern installs only on an iPhone that is registered for this build, with iOS {{MINIMUM_OS}} or later.</p>
+  <p class="links"><a href="{{REPOSITORY_URL}}">Source code</a> <a href="{{RELEASE_URL}}">Release notes</a> <a href="{{REPOSITORY_URL}}/blob/main/docs/RELEASE.md">Help</a></p>
+  <!-- if build -->
+  <p>SHA-256 of the app file<br><code>{{SHA256}}</code></p>
+  <!-- end -->
+</footer>
+</body>
+</html>

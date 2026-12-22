@@ -1,0 +1,13 @@
+# Only the GitHub Actions. Swift packages have exact versions, and a person reviews each change of them.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    # A new version of an action must be public for some days first. This helps against a stolen release.
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
