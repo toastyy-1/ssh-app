@@ -94,7 +94,7 @@ jobs:
             -derivedDataPath build -skipPackagePluginValidation -skipMacroValidation \
             -onlyUsePackageVersionsFromResolvedFile \
             CODE_SIGN_IDENTITY=- COMPILER_INDEX_STORE_ENABLE=NO > build.log 2>&1 \
-            || { grep -E "error:|error :|fatal" build.log | sort -u | head -100; tail -30 build.log; exit 1; }
+            || { grep -E "error:|error :|fatal|Stack dump|Command .* failed" build.log | sort -u | head -150 || true; tail -40 build.log; exit 1; }
           grep -E "warning:" build.log | grep "/App/" | sort -u | head -50 || true
       - name: Test
         working-directory: App
@@ -104,7 +104,7 @@ jobs:
             -project Tern.xcodeproj -scheme Tern \
             -destination "$DESTINATION" \
             -derivedDataPath build -resultBundlePath build/result.xcresult > test.log 2>&1 \
-            || { grep -E "error:|failed|✘|Testing failed" test.log | sort -u | head -100; tail -30 test.log; exit 1; }
+            || { grep -E "error:|failed|✘|Testing failed" test.log | sort -u | head -100 || true; tail -40 test.log; exit 1; }
           grep -E "Executed|Test run with|TEST" test.log | tail -8
       - name: Export screenshots
         if: always()
@@ -116,6 +116,9 @@ jobs:
         if: always()
         with:
           name: screenshots
-          path: App/build/screenshots
+          path: |
+            App/build/screenshots
+            App/build.log
+            App/test.log
           if-no-files-found: ignore
           retention-days: 7

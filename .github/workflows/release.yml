@@ -97,7 +97,7 @@ jobs:
             -skipPackagePluginValidation -skipMacroValidation -onlyUsePackageVersionsFromResolvedFile \
             CURRENT_PROJECT_VERSION="$BUILD" COMPILER_INDEX_STORE_ENABLE=NO \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" > "$RUNNER_TEMP/build.log" 2>&1 \
-            || { grep -E "error:|error :|fatal" "$RUNNER_TEMP/build.log" | sort -u | head -100
+            || { grep -E "error:|error :|fatal" "$RUNNER_TEMP/build.log" | sort -u | head -100 || true
                  tail -30 "$RUNNER_TEMP/build.log"; exit 1; }
           # An artifact loses links and file permissions. A tar file keeps them.
           tar -czf "$RUNNER_TEMP/Tern.xcarchive.tar.gz" -C "$RUNNER_TEMP" Tern.xcarchive
