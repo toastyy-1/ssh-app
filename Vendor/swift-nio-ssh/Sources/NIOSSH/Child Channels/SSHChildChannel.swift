@@ -776,7 +776,7 @@ extension SSHChildChannel {
         // Window size starts at zero, so we treat this as an increment. However, we disregard whether this changed
         // the writability value, as we lie about writability until we're active anyway.
         _ = try self.writabilityManager.outboundWindowIncremented(message.initialWindowSize)
-        self.peerMaxMessageSize = message.maximumPacketSize
+        try self.setPeerMaxMessageSize(message.maximumPacketSize)
 
         // If we got through the state machine, this is a channel opening maneuver. We can
         // now kick off the initializer. Inbound channels never have user promises.
@@ -789,9 +789,17 @@ extension SSHChildChannel {
         // Window size starts at zero, so we treat this as an increment. However, we disregard whether this changed
         // the writability value, as we lie about writability until we're active anyway.
         _ = try self.writabilityManager.outboundWindowIncremented(message.initialWindowSize)
-        self.peerMaxMessageSize = message.maximumPacketSize
+        try self.setPeerMaxMessageSize(message.maximumPacketSize)
 
         self.performActivation()
+    }
+
+    /// TERN PATCH: with a maximum of zero, `deliverPendingWrites` never ends, because each part of a write is empty.
+    private func setPeerMaxMessageSize(_ size: UInt32) throws {
+        guard size > 0 else {
+            throw NIOSSHError.protocolViolation(protocolName: "channel", violation: "maximum packet size is zero")
+        }
+        self.peerMaxMessageSize = size
     }
 
     private func handleInboundChannelOpenFailure(_ message: SSHMessage.ChannelOpenFailureMessage) throws {
@@ -844,6 +852,9 @@ extension SSHChildChannel {
         // Validate this data in the state machine.
         try self.state.receiveChannelData(message)
 
+        // TERN PATCH: empty data does not use the window, so a peer could fill the memory of a slow reader with it.
+        guard message.data.readableBytes > 0 else { return }
+
         // State machine is happy. Handle the flow control.
         try self.windowManager.bufferFlowControlledBytes(message.data.readableBytes)
         self.pendingReads.append(.data(.init(message)))
@@ -851,6 +862,9 @@ extension SSHChildChannel {
 
     private func handleInboundChannelExtendedData(_ message: SSHMessage.ChannelExtendedDataMessage) throws {
         try self.state.receiveChannelExtendedData(message)
+
+        // TERN PATCH: empty data does not use the window, so a peer could fill the memory of a slow reader with it.
+        guard message.data.readableBytes > 0 else { return }
 
         // State machine is happy. Handle the flow control.
         try self.windowManager.bufferFlowControlledBytes(message.data.readableBytes)

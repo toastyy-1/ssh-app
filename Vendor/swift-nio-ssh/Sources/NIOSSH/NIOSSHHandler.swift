@@ -14,6 +14,13 @@
 
 import NIOCore
 
+/// TERN PATCH: the peer sent `SSH_MSG_DISCONNECT`. The channel closes immediately after this event.
+///
+/// Without this event, an orderly disconnect looks the same as a network failure.
+public struct NIOSSHDisconnectEvent: Hashable, Sendable {
+    public init() {}
+}
+
 /// A `ChannelDuplexHandler` that implements the SSH protocol.
 ///
 /// SSH is a protocol originally designed to negotiate a secure transportation channel over
@@ -67,6 +74,9 @@ public final class NIOSSHHandler {
     private var pendingGlobalRequests: CircularBuffer<(SSHMessage.GlobalRequestMessage, PendingGlobalRequestResponse?)>
 
     private var pendingGlobalRequestResponses: CircularBuffer<PendingGlobalRequestResponse?>
+
+    /// TERN PATCH: messages of the connection protocol that were written during a new key exchange.
+    private var messagesHeldForKeyExchange: CircularBuffer<(SSHMultiMessage, EventLoopPromise<Void>?)> = []
 
     /// Construct a new ``NIOSSHHandler``.
     ///
@@ -148,6 +158,9 @@ extension NIOSSHHandler: ChannelDuplexHandler {
         while let next = self.pendingChannelInitializations.popFirst() {
             next.promise?.fail(ChannelError.eof)
         }
+        while let held = self.messagesHeldForKeyExchange.popFirst() {
+            held.1?.fail(ChannelError.eof)
+        }
     }
 
     public func channelActive(context: ChannelHandlerContext) {
@@ -217,6 +230,14 @@ extension NIOSSHHandler: ChannelDuplexHandler {
         context: ChannelHandlerContext,
         promise: EventLoopPromise<Void>? = nil
     ) throws {
+        // TERN PATCH: RFC 4253 section 7.1 forbids these messages until we send NEWKEYS. Upstream refused them with an
+        // error, which lost channel data and window updates if the application wrote during a new key exchange.
+        let wasExchangingNewKeys = self.stateMachine.isExchangingNewKeys
+        if wasExchangingNewKeys, multiMessage.belongsToConnectionProtocol {
+            self.messagesHeldForKeyExchange.append((multiMessage, promise))
+            return
+        }
+
         self.outboundFrameBuffer.clear()
 
         for message in multiMessage {
@@ -230,6 +251,17 @@ extension NIOSSHHandler: ChannelDuplexHandler {
         }
 
         context.write(self.wrapOutboundOut(self.outboundFrameBuffer), promise: promise)
+
+        // TERN PATCH: this message was NEWKEYS, so the messages that waited can go out now, in their order.
+        if wasExchangingNewKeys, !self.stateMachine.isExchangingNewKeys {
+            while let (message, promise) = self.messagesHeldForKeyExchange.popFirst() {
+                do {
+                    try self.writeMessage(message, context: context, promise: promise)
+                } catch {
+                    promise?.fail(error)
+                }
+            }
+        }
     }
 
     private func processInboundMessageResult(
@@ -267,6 +299,8 @@ extension NIOSSHHandler: ChannelDuplexHandler {
         case .globalRequestResponse(let response):
             try self.handleGlobalRequestResponse(response)
         case .disconnect:
+            // TERN PATCH: tell the pipeline that the peer closed the connection on purpose.
+            context.fireUserInboundEventTriggered(NIOSSHDisconnectEvent())
             // Welp, we immediately have to close.
             context.close(promise: nil)
         case .event(let event):

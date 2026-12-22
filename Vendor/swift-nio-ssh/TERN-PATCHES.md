@@ -9,6 +9,18 @@ Only `Sources/NIOSSH`, `Tests/NIOSSHTests`, `Package.swift` and `LICENSE.txt` ar
 4. **Encrypted keepalive:** `NIOSSHHandler.sendKeepAlive(promise:)`.
 5. **Negotiated algorithms:** `SSHClientConfiguration.negotiatedAlgorithmsHandler`.
 6. **Package manifest:** examples removed; minimum systems raised to iOS 26 and macOS 26 for ML-KEM.
+7. **Channel messages during a new key exchange:** the handler holds them and sends them after NEWKEYS. Upstream refused them, and data or window updates were lost without an error.
+8. **Maximum packet size 0:** a channel whose peer announces this is refused. Upstream went into an endless loop.
+9. **Empty channel data:** dropped. It costs no window, so a server could fill the memory with it.
+10. **`NIOSSHDisconnectEvent`:** tells the client that the server sent `SSH_MSG_DISCONNECT`, and that the network did not just fail.
+
+`Tests/NIOSSHTests/TernPatchTests.swift` tests these changes.
+
+Notes for users of the library, not changed here:
+
+- The description of a `NIOSSHError` can hold a complete message, also one with a password. Never show or log it.
+- Without an `inboundChildChannelInitializer`, a client accepts channels that the server opens. Pass one that fails.
+- The library never starts a new key exchange itself. It relies on the server for that.
 
 ## How to update
 
