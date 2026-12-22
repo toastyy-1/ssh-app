@@ -17,7 +17,7 @@ The licence text is at the top of each file.
 
 `blowfish.c` and `blf.h` are byte for byte the original files.
 
-`bcrypt_pbkdf.c` has one change: `bcrypt_pbkdf()` has a new last parameter `tern_sha512 sha512`. OpenSSH links its own
+`bcrypt_pbkdf.c` has two changes. It clears `sha2pass` and `sha2salt` at the end. And `bcrypt_pbkdf()` has a new last parameter `tern_sha512 sha512`. OpenSSH links its own
 SHA-512 there. We pass the SHA-512 of CryptoKit or swift-crypto.
 
 These files are ours. They replace the parts that OpenSSH makes with `configure`:

@@ -45,10 +45,11 @@ nonisolated enum UpdateTransport {
 
 /// The address of the file is constant, so a redirect is never correct.
 nonisolated private final class RedirectRefusal: NSObject, URLSessionTaskDelegate {
+    // The `async` form of this function crashes the compiler of Xcode 26.6.
     func urlSession(
         _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
-        newRequest request: URLRequest
-    ) async -> URLRequest? {
-        nil
+        newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void
+    ) {
+        completionHandler(nil)
     }
 }
