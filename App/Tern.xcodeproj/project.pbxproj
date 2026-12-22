@@ -302,6 +302,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = "io.github.toastyy1.tern.uitests";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				TEST_TARGET_NAME = Tern;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = nonisolated;
 			};
 			name = Debug;
 		};
@@ -313,6 +314,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = "io.github.toastyy1.tern.uitests";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				TEST_TARGET_NAME = Tern;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = nonisolated;
 			};
 			name = Release;
 		};

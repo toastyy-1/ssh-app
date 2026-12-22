@@ -1,6 +1,7 @@
 # Builds, signs and publishes Tern. docs/RELEASE.md explains the set-up.
 #
-#   plan ──> build ──> sign ──> publish ──> deploy        signing is set up
+#   plan ─┬─> build ──> sign ─┬─> publish ──> deploy      signing is set up
+#         └─> test ───────────┘
 #      └───> empty-page ─────────────────────┘            no signing yet, no release yet
 #
 # `build` runs the package plugins and the code of the dependencies, so it gets no secrets.
@@ -67,6 +68,12 @@ jobs:
           export PAGES_BUILD_TYPE
           git ls-remote --tags "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" > "$RUNNER_TEMP/tags.txt"
           python3 scripts/ci/plan.py < "$RUNNER_TEMP/tags.txt"
+
+  test:
+    name: Test
+    needs: plan
+    if: needs.plan.outputs.mode != 'none'
+    uses: ./.github/workflows/ci.yml
 
   build:
     name: Build without signing
@@ -167,7 +174,7 @@ jobs:
 
   publish:
     name: Publish the release
-    needs: [plan, sign]
+    needs: [plan, test, sign]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
