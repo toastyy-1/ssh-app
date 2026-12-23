@@ -31,14 +31,28 @@ private let tool: String? = [ProcessInfo.processInfo.environment["TERN_SSH_KEYGE
         }
     }
 
-    /// Uses `popen` and not `Process`: on Linux, `Process.waitUntilExit()` can wait forever if other tests start
-    /// processes at the same time.
     @discardableResult private func run(_ arguments: String...) throws -> String {
-        let command = ([try #require(tool)] + arguments).map(ShellText.quoted).joined(separator: " ")
+        let tool = try #require(tool)
+        #if os(Linux)
+        // On Linux, `Process.waitUntilExit()` can wait forever if other tests start processes at the same time.
+        let command = ([tool] + arguments).map(ShellText.quoted).joined(separator: " ")
         let stream = try #require(popen(command, "r"))
         var output: [UInt8] = []
         while case let byte = fgetc(stream), byte != EOF { output.append(UInt8(truncatingIfNeeded: byte)) }
         #expect(pclose(stream) == 0)
         return String(decoding: output, as: UTF8.self)
+        #else
+        // Swift does not permit `popen` on Apple systems.
+        let process = Process()
+        process.executableURL = URL(filePath: tool)
+        process.arguments = arguments
+        let pipe = Pipe()
+        process.standardOutput = pipe
+        try process.run()
+        let output = try pipe.fileHandleForReading.readToEnd() ?? Data()
+        process.waitUntilExit()
+        #expect(process.terminationStatus == 0)
+        return String(decoding: output, as: UTF8.self)
+        #endif
     }
 }
