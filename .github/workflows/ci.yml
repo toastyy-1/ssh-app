@@ -147,3 +147,55 @@ jobs:
             App/build/hangs
           if-no-files-found: ignore
           retention-days: 7
+
+  kit-macos:
+    name: TernKit (macOS)
+    runs-on: macos-26-intel
+    timeout-minutes: 45
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Here the Apple versions of the cryptography run: CryptoKit and CommonCrypto.
+      - name: Test the patched NIOSSH
+        working-directory: Vendor/swift-nio-ssh
+        run: swift test 2>&1 | grep -E "error:|failed|Executed" | tail -40
+      - name: Test TernKit
+        working-directory: Packages/TernKit
+        run: swift test 2>&1 | grep -E "error:|✘|recorded an issue|Test run|skipped" | tail -60
+
+  device:
+    name: Build for a real iPhone
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The same archive as in release.yml, without a signature.
+      - name: Archive
+        working-directory: App
+        run: |
+          xcodebuild archive \
+            -project Tern.xcodeproj -scheme Tern -configuration Release \
+            -destination generic/platform=iOS -archivePath build/Tern.xcarchive -derivedDataPath build/derived \
+            -skipPackagePluginValidation -skipMacroValidation -onlyUsePackageVersionsFromResolvedFile \
+            COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            > build.log 2>&1 \
+            || { grep -E "error:|fatal|Stack dump" build.log | sort -u | head -60 || true
+                 grep -n -A12 "Stack dump:" build.log | cut -c1-500 | head -40 || true; tail -25 build.log; exit 1; }
+      - name: Check the app
+        working-directory: App
+        run: |
+          app=build/Tern.xcarchive/Products/Applications/Tern.app
+          file "$app/Tern" && lipo -archs "$app/Tern" | grep -qx arm64
+          plutil -p "$app/Info.plist" | grep -E "CFBundleIdentifier|MinimumOSVersion|CFBundleVersion"
+          du -sh "$app"
+          # Test code and the weaker simulator Keychain rules must not be in this build.
+          if strings -a "$app/Tern" | grep -E "uitest-(demo|reset|dark)"; then
+            echo "::error::The release build contains test code."; exit 1
+          fi
