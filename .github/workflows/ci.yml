@@ -161,10 +161,14 @@ jobs:
       # Here the Apple versions of the cryptography run: CryptoKit and CommonCrypto.
       - name: Test the patched NIOSSH
         working-directory: Vendor/swift-nio-ssh
-        run: swift test 2>&1 | grep -E "error:|failed|Executed" | tail -40
+        run: |
+          set -o pipefail
+          swift test 2>&1 | grep -E "error:|failed|Executed" | tail -40
       - name: Test TernKit
         working-directory: Packages/TernKit
-        run: swift test 2>&1 | grep -E "error:|✘|recorded an issue|Test run|skipped" | tail -60
+        run: |
+          set -o pipefail
+          swift test 2>&1 | grep -E "error:|✘|recorded an issue|Test run|skipped" | tail -60
 
   device:
     name: Build for a real iPhone
