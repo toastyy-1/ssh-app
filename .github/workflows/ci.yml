@@ -13,7 +13,8 @@ permissions:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Macs are short, so a run that has a Mac may finish. Of the runs that wait, GitHub keeps only the newest.
+  cancel-in-progress: false
 
 jobs:
   scripts:
