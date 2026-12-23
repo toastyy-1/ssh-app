@@ -28,7 +28,7 @@ bg.paste(Image.new("RGB", (S, S), (38, 120, 200)), mask=glow.filter(ImageFilter.
 head = (640, 486)
 upper = bez([(232, 236), (400, 262), (560, 350), head]) + bez([head, (520, 452), (410, 420), (232, 236)])
 lower = bez([(280, 752), (420, 716), (560, 620), head]) + bez([head, (505, 520), (400, 590), (280, 752)])
-beak = [(648, 466), (760, 497), (648, 514), (660, 490)]
+beak = [(630, 462), (762, 496), (630, 517)]
 
 mask = Image.new("L", (N, N), 0); d = ImageDraw.Draw(mask)
 for poly in (upper, lower): d.polygon([(x*K, y*K) for x, y in poly], fill=255)
@@ -36,10 +36,11 @@ d.ellipse([c*K for c in (548, 454, 672, 526)], fill=255)
 mask = mask.resize((S, S), Image.LANCZOS)
 shade = Image.new("RGB", (S, S)); px = ImageDraw.Draw(shade)
 for y in range(S): px.line([(0, y), (S, y)], fill=lerp((255, 255, 255), (176, 208, 240), min(1, max(0, (y-236)/520))))
-bg.paste(shade, mask=mask)
 
 m2 = Image.new("L", (N, N), 0); d = ImageDraw.Draw(m2)
 d.polygon([(x*K, y*K) for x, y in beak], fill=255)
 d.rounded_rectangle([c*K for c in (596, 704, 812, 752)], radius=24*K, fill=255)
 bg.paste(Image.new("RGB", (S, S), (255, 122, 69)), mask=m2.resize((S, S), Image.LANCZOS))
+# The head covers the base of the beak.
+bg.paste(shade, mask=mask)
 bg.save(sys.argv[1])
