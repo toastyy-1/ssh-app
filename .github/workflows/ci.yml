@@ -103,6 +103,19 @@ jobs:
                  grep -n -A40 "Stack dump:" build.log | cut -c1-600 | head -90 || true
                  tail -25 build.log; exit 1; }
           grep -E "warning:" build.log | grep "/App/" | sort -u | head -50 || true
+      - name: Start the simulator
+        run: |
+          name=${DESTINATION##*name=}
+          id=$(xcrun simctl list devices available | grep -E "^ +$name \(" | tail -1 | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl bootstatus "$id" -b | tail -1
+          echo "DESTINATION=platform=iOS Simulator,id=$id" >> "$GITHUB_ENV"
+          # A new simulator does much work after its start. Without this, the machine is too busy for the UI tests.
+          for _ in $(seq 24); do
+            load=$(sysctl -n vm.loadavg | awk '{ print int($2) }')
+            echo "$(date -u +%H:%M:%S) load $load"
+            [ "$load" -lt 12 ] && break
+            sleep 15
+          done
       - name: Test
         working-directory: App
         run: |

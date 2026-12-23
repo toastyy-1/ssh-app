@@ -2,6 +2,9 @@ import XCTest
 
 /// Goes through the main flows with the demo shell and keeps a picture of each screen for design review.
 final class ScreenshotTests: XCTestCase {
+    /// Seconds. A test machine can be very slow, and a longer time costs nothing if all is well.
+    private static let patience: TimeInterval = 60
+
     /// XCTest makes a new instance for each test, so each test gets its own app.
     @MainActor private lazy var app: XCUIApplication = {
         continueAfterFailure = false
@@ -26,14 +29,12 @@ final class ScreenshotTests: XCTestCase {
             row(name).tap()
             settle(3)
             // iOS can leave the keyboard out of a picture of a password field, so ask for it.
-            if word != "new" { XCTAssert(app.keyboards.firstMatch.waitForExistence(timeout: 5)) }
+            if word != "new" { XCTAssert(app.keyboards.firstMatch.waitForExistence(timeout: Self.patience)) }
             capture("question-\(word)")
             app.buttons["question.cancel"].firstMatch.tap()
             settle(1.5)
             capture("question-\(word)-cancelled")
-            let dismiss = app.descendants(matching: .any)["terminal.dismiss"].firstMatch
-            if dismiss.waitForExistence(timeout: 3), dismiss.isHittable { dismiss.tap() }
-            settle(1)
+            closeTerminal()
         }
     }
 
@@ -49,11 +50,11 @@ final class ScreenshotTests: XCTestCase {
 
     @MainActor private func mainFlow(prefix: String) {
         app.launch()
-        XCTAssert(app.buttons["welcome.start"].waitForExistence(timeout: 20))
+        XCTAssert(app.buttons["welcome.start"].waitForExistence(timeout: Self.patience))
         capture("\(prefix)-01-welcome")
         app.buttons["welcome.start"].tap()
 
-        XCTAssert(app.buttons["hosts.add"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssert(app.buttons["hosts.add"].firstMatch.waitForExistence(timeout: Self.patience))
         capture("\(prefix)-02-servers-empty")
 
         addServer(address: "ssh deploy@web-01.example.com -p 2222", name: "Web 01", picture: "\(prefix)-03-editor")
@@ -63,7 +64,7 @@ final class ScreenshotTests: XCTestCase {
 
         row("Web 01").tap()
         let terminal = app.descendants(matching: .any)["terminal.screen"].firstMatch
-        XCTAssert(terminal.waitForExistence(timeout: 10))
+        XCTAssert(terminal.waitForExistence(timeout: Self.patience))
         // The demo shell connects after a moment.
         settle(4)
         capture("\(prefix)-05-terminal")
@@ -75,37 +76,34 @@ final class ScreenshotTests: XCTestCase {
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.5)).tap()
         settle(1.5)
 
-        app.descendants(matching: .any)["terminal.title"].firstMatch.tap()
+        let close = app.buttons["switcher.close"]
+        tap(app.descendants(matching: .any)["terminal.title"].firstMatch, until: { close.exists })
         settle(1.5)
         capture("\(prefix)-07-switcher")
-        app.swipeDown(velocity: .fast)
-        settle(1)
-
-        let dismiss = app.descendants(matching: .any)["terminal.dismiss"].firstMatch
-        if dismiss.waitForExistence(timeout: 3), dismiss.isHittable { dismiss.tap() }
-        settle(1.5)
+        tap(close, until: { !close.exists })
+        closeTerminal()
         capture("\(prefix)-08-servers-connected")
 
         openTab("tab.snippets", "Snippets")
         capture("\(prefix)-09-snippets")
         openTab("tab.settings", "Settings")
         capture("\(prefix)-10-settings")
-        app.descendants(matching: .any)["settings.keys"].firstMatch.tap()
+        tap(app.descendants(matching: .any)["settings.keys"].firstMatch, until: { self.app.navigationBars["Keys"].exists })
         settle(1)
         capture("\(prefix)-11-keys")
     }
 
     @MainActor private func start() {
         app.launch()
-        XCTAssert(app.buttons["welcome.start"].waitForExistence(timeout: 20))
+        XCTAssert(app.buttons["welcome.start"].waitForExistence(timeout: Self.patience))
         app.buttons["welcome.start"].tap()
-        XCTAssert(app.buttons["hosts.add"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssert(app.buttons["hosts.add"].firstMatch.waitForExistence(timeout: Self.patience))
     }
 
     @MainActor private func addServer(address: String, name: String, picture: String? = nil) {
         app.buttons["hosts.add"].firstMatch.tap()
         let field = app.textFields["editor.address"]
-        XCTAssert(field.waitForExistence(timeout: 10))
+        XCTAssert(field.waitForExistence(timeout: Self.patience))
         field.tap()
         field.typeText(address + "\n")
         let nameField = app.textFields["editor.name"]
@@ -116,7 +114,7 @@ final class ScreenshotTests: XCTestCase {
         let host = address.split(separator: "@").last?.split(separator: " ").first.map(String.init)
         XCTAssertEqual(field.value as? String, host, "The form must not lose characters")
         app.buttons["editor.save"].tap()
-        XCTAssert(row(name).waitForExistence(timeout: 10))
+        XCTAssert(row(name).waitForExistence(timeout: Self.patience))
         settle(0.7)
     }
 
@@ -126,8 +124,29 @@ final class ScreenshotTests: XCTestCase {
 
     @MainActor private func openTab(_ identifier: String, _ title: String) {
         let byIdentifier = app.tabBars.buttons[identifier]
-        (byIdentifier.exists ? byIdentifier : app.tabBars.buttons[title]).tap()
+        let button = byIdentifier.exists ? byIdentifier : app.tabBars.buttons[title]
+        tap(button, until: { self.app.navigationBars[title].exists })
         settle(1)
+    }
+
+    @MainActor private func closeTerminal() {
+        let screen = app.descendants(matching: .any)["terminal.screen"].firstMatch
+        tap(app.buttons["terminal.dismiss"].firstMatch, until: { !screen.exists })
+        settle(1)
+    }
+
+    /// The test machines can be so busy that a tap gets lost. So check its effect, and tap again if there is none.
+    @MainActor private func tap(_ element: XCUIElement, until isDone: () -> Bool) {
+        XCTAssert(element.waitForExistence(timeout: Self.patience), "\(element) must exist")
+        for _ in 0..<5 {
+            if element.exists, element.isHittable { element.tap() }
+            let end = Date(timeIntervalSinceNow: 10)
+            while Date() < end {
+                if isDone() { return }
+                settle(0.5)
+            }
+        }
+        XCTFail("\(element) has no effect")
     }
 
     @MainActor private func settle(_ seconds: TimeInterval) {

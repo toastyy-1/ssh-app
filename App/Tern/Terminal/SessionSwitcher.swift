@@ -33,6 +33,7 @@ struct SessionSwitcher: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Close", systemImage: "xmark") { dismiss() }
+                        .accessibilityIdentifier("switcher.close")
                 }
                 ToolbarItem(placement: .primaryAction) {
                     // The server list is under the terminal.
