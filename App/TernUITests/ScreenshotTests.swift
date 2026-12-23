@@ -25,6 +25,8 @@ final class ScreenshotTests: XCTestCase {
             addServer(address: "deploy@\(word).example.com", name: name)
             row(name).tap()
             settle(3)
+            // iOS can leave the keyboard out of a picture of a password field, so ask for it.
+            if word != "new" { XCTAssert(app.keyboards.firstMatch.waitForExistence(timeout: 5)) }
             capture("question-\(word)")
             app.buttons["question.cancel"].firstMatch.tap()
             settle(1.5)
@@ -111,6 +113,8 @@ final class ScreenshotTests: XCTestCase {
         nameField.tap()
         nameField.typeText(name)
         if let picture { capture(picture) }
+        let host = address.split(separator: "@").last?.split(separator: " ").first.map(String.init)
+        XCTAssertEqual(field.value as? String, host, "The form must not lose characters")
         app.buttons["editor.save"].tap()
         XCTAssert(row(name).waitForExistence(timeout: 10))
         settle(0.7)

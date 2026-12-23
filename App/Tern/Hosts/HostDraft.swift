@@ -78,19 +78,13 @@ nonisolated struct HostDraft: Equatable, Sendable {
     /// Moves the user and the port out of the address field into their own fields.
     ///
     /// The values in the address win over the other fields, because the user typed or pasted them last.
+    ///
+    /// Call this only when the user leaves the field. During typing it would move the text, and characters get lost.
     mutating func splitAddress() {
         guard let parsed = parsedAddress else { return }
         address = parsed.host
         if let user = parsed.username { username = user }
         if let value = parsed.port { port = String(value) }
-    }
-
-    /// Call this when the text of the address field changes. A paste fills all fields at once. Typing does not, because
-    /// the text must not move while the user is typing `user@host`.
-    mutating func addressChanged(from old: String) {
-        let isPaste = address.count > old.count + 1
-        let hasMoreThanHost = address.contains("@") || address.contains(" ") || address.contains("://")
-        if isPaste, hasMoreThanHost { splitAddress() }
     }
 
     // MARK: Validation

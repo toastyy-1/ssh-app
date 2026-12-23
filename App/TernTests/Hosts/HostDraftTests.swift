@@ -26,19 +26,12 @@ import Testing
         "ssh ana@web.example.com -p 2222", "ssh -p 2222 ana@web.example.com", "ana@web.example.com:2222",
         "ssh://ana@web.example.com:2222",
     ])
-    func pasteFillsAllFields(_ text: String) {
+    func leavingTheFieldFillsAllFields(_ text: String) {
         var draft = draft(address: text)
-        draft.addressChanged(from: "")
+        draft.splitAddress()
         #expect(draft.address == "web.example.com")
         #expect(draft.username == "ana")
         #expect(draft.port == "2222")
-    }
-
-    @Test func typingDoesNotMoveTheText() {
-        var draft = draft(address: "ana@w")
-        draft.addressChanged(from: "ana@")
-        #expect(draft.address == "ana@w")
-        #expect(draft.username == "")
     }
 
     @Test func typedAddressIsCompleteWithoutSplit() throws {

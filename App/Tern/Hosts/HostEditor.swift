@@ -98,7 +98,6 @@ struct HostEditor: View {
                 draft.splitAddress()
                 focus = .username
             }
-            .onChange(of: draft.address) { old, _ in draft.addressChanged(from: old) }
             .accessibilityIdentifier("editor.address")
     }
 
