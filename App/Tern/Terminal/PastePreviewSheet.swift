@@ -19,13 +19,13 @@ struct PastePreviewSheet: View {
                 VStack(alignment: .leading, spacing: 12) {
                     if paste.report.hasControlCharacters {
                         Label(
-                            "The text has invisible characters. Tern removes control characters before it sends it.",
+                            "The text has invisible characters. The preview marks them. Tern removes control characters before it sends the text.",
                             systemImage: "exclamationmark.triangle"
                         )
                         .font(.subheadline)
                         .foregroundStyle(.orange)
                     }
-                    Text(verbatim: String(text.prefix(Self.previewLimit)))
+                    Text(verbatim: PasteInspector.visible(String(text.prefix(Self.previewLimit))))
                         .font(.footnote.monospaced())
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(12)

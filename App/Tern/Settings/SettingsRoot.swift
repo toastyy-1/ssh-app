@@ -28,6 +28,11 @@ struct SettingsRoot: View {
                         SettingsLabel("Known Servers", symbol: "checkmark.shield.fill", color: .blue)
                     }
                     .accessibilityIdentifier("settings.knownHosts")
+                    NavigationLink {
+                        DownloadsView()
+                    } label: {
+                        SettingsLabel("Downloads", symbol: "arrow.down.circle.fill", color: .cyan)
+                    }
                     Button("Lock Now") { vault.lock() }
                 } header: {
                     Text("Security")

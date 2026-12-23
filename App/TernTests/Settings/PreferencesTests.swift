@@ -4,12 +4,20 @@ import Testing
 @testable import Tern
 
 @Suite struct PreferencesTests {
-    private let suite = "tern.tests.\(UUID().uuidString)"
+    private func withDefaults(_ body: (SettingsStore) throws -> Void) throws {
+        try body(SettingsStore(file: nil))
+    }
 
-    private func withDefaults(_ body: (UserDefaults) throws -> Void) throws {
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
-        try body(defaults)
+    @Test func fileSurvivesARestartAndIsNotInTheBackup() throws {
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appending(path: "settings.plist")
+        Preferences(defaults: SettingsStore(file: file)).fontSize = 17
+        #expect(Preferences(defaults: SettingsStore(file: file)).fontSize == 17)
+        #expect(try URL(filePath: file.path).resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup == true)
+
+        try Data("damaged".utf8).write(to: file)
+        #expect(Preferences(defaults: SettingsStore(file: file)).fontSize == Preferences.defaultFontSize)
     }
 
     @Test func safeDefaultValues() throws {

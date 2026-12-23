@@ -16,7 +16,7 @@ struct CodeTextView: UIViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator(text: $text) }
 
     func makeUIView(context: Context) -> UITextView {
-        let view = UITextView()
+        let view = PrivateTextView()
         view.delegate = context.coordinator
         view.font = UIFontMetrics(forTextStyle: .body)
             .scaledFont(for: .monospacedSystemFont(ofSize: 15, weight: .regular))
@@ -72,6 +72,14 @@ struct CodeTextView: UIViewRepresentable {
         var findRequests = 0
 
         init(text: Binding<String>) { self.text = text }
+
+        /// The system adds its own services to the menu. Keep only the standard edit commands.
+        func textView(
+            _ textView: UITextView, editMenuForTextIn range: NSRange, suggestedActions: [UIMenuElement]
+        ) -> UIMenu? {
+            let standard = suggestedActions.filter { ($0 as? UIMenu)?.identifier == .standardEdit }
+            return UIMenu(children: standard)
+        }
 
         func textViewDidChange(_ textView: UITextView) {
             current = textView.text

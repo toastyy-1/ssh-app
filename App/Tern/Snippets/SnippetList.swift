@@ -98,6 +98,7 @@ struct SnippetList: View {
             if found.isEmpty { ContentUnavailableView.search(text: query) }
         }
         .searchable(text: $query, prompt: "Search snippets")
+        .autocorrectionDisabled()
     }
 
     private func delete(_ snippet: Snippet) {

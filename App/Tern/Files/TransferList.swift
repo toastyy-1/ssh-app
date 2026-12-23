@@ -16,19 +16,16 @@ struct TransferList: View {
                             }
                     }
                 } footer: {
-                    if !center.active.isEmpty {
+                    if center.transfers.isEmpty {
+                        Text("Your downloads and uploads appear here.")
+                    } else if !center.active.isEmpty {
                         Text("Keep Tern open until the transfers are complete.")
-                    } else if !center.transfers.isEmpty {
-                        Text("Downloads are in the Files app, under On My iPhone > Tern.")
+                    } else {
+                        Text("Downloads stay in Tern, behind the app lock.")
                     }
                 }
-            }
-            .overlay {
-                if center.transfers.isEmpty {
-                    EmptyState(
-                        "No Transfers", symbol: "arrow.up.arrow.down",
-                        message: "Your downloads and uploads appear here."
-                    )
+                Section {
+                    NavigationLink { DownloadsView() } label: { Label("Downloads", systemImage: "arrow.down.circle") }
                 }
             }
             .navigationTitle("Transfers")

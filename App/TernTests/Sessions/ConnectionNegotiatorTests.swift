@@ -117,8 +117,22 @@ struct ConnectionNegotiatorTests {
         #expect(secrets.passwords.isEmpty)
     }
 
+    /// The user edits the server while the connection to the old address is still open.
+    @Test func savedPasswordOfAnotherAddressStaysHere() async {
+        let host = Host.sample(authentication: .savedPassword)
+        var edited = host
+        edited.endpoint.host = "other.example.com"
+        vault.stored.hosts = [edited]
+        secrets.passwords[host.id] = "for the other server"
+        async let credential = negotiator(host).nextCredential(available: [.password], rejected: 0)
+        // It must ask, and not send the saved password.
+        await answer(nil)
+        #expect(await credential == nil)
+    }
+
     @Test func usesTheSavedPassword() async {
         let host = Host.sample(authentication: .savedPassword)
+        vault.stored.hosts = [host]
         secrets.passwords[host.id] = "secret"
         guard case .password("secret")? = await negotiator(host).nextCredential(available: [.password], rejected: 0)
         else {

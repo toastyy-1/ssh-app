@@ -24,7 +24,8 @@ struct PasswordQuestionView: View {
             .listRowBackground(Color.clear)
             Section {
                 SecureField("Password", text: $password)
-                    .textContentType(.password)
+                    // With `.password`, iOS can offer to save the password in iCloud Keychain.
+                    .textContentType(.oneTimeCode)
                     .submitLabel(.go)
                     .focused($isFocused)
                     .onSubmit(send)
@@ -103,7 +104,7 @@ struct ChallengeView: View {
         let isCode = ChallengeText.asksForCode(prompt.text)
         if prompt.isSecret {
             SecureField("Answer", text: $responses[index])
-                .textContentType(isCode ? .oneTimeCode : .password)
+                .textContentType(.oneTimeCode)  // Never `.password`, see `PasswordQuestionView`.
         } else {
             TextField("Answer", text: $responses[index])
                 .textContentType(isCode ? .oneTimeCode : nil)

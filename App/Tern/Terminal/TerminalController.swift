@@ -154,7 +154,7 @@ final class TerminalController {
 
     func confirmPaste(_ paste: PendingPaste) {
         pendingPaste = nil
-        sendPaste(paste.text)
+        if paste.isFromApp { sendFromApp(paste.text) } else { sendPaste(paste.text) }
     }
 
     private func sendPaste(_ text: String) {
@@ -162,7 +162,18 @@ final class TerminalController {
     }
 
     /// Text that the user chose in the app. A line break at the end runs the command.
+    ///
+    /// Without bracketed paste, the shell runs each complete line at once. For more than one line the user must know that.
     func send(_ text: String) {
+        let report = PasteInspector.inspect(text.hasSuffix("\n") ? String(text.dropLast()) : text)
+        if report.lineCount > 1, !isBracketedPasteOn {
+            pendingPaste = PendingPaste(text: text, report: report, isFromApp: true)
+        } else {
+            sendFromApp(text)
+        }
+    }
+
+    private func sendFromApp(_ text: String) {
         view.send(PasteEncoder.bytes(for: text, bracketed: isBracketedPasteOn, runsLastLine: true))
     }
 
@@ -287,6 +298,8 @@ struct PendingPaste: Identifiable {
     let id = UUID()
     let text: String
     let report: PasteInspector.Report
+    /// A snippet or a start command, and not the pasteboard.
+    var isFromApp = false
 }
 
 nonisolated struct TerminalNotice: Identifiable, Equatable {

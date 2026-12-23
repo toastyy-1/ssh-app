@@ -14,9 +14,9 @@ let package = Package(
     ],
     dependencies: [
         .package(path: "../../Vendor/swift-nio-ssh"),
+        .package(path: "../../Vendor/SwiftTerm"),
         .package(url: "https://github.com/apple/swift-nio.git", exact: "2.106.1"),
         .package(url: "https://github.com/apple/swift-crypto.git", exact: "5.4.0"),
-        .package(url: "https://github.com/migueldeicaza/SwiftTerm.git", exact: "1.99.6"),
     ],
     targets: [
         // Models and pure logic. Imports only Foundation.
@@ -48,6 +48,7 @@ let package = Package(
         // Re-exports SwiftTerm, so that the app has one package to link and one place that pins the version.
         .target(name: "TernTerm", dependencies: [.product(name: "SwiftTerm", package: "SwiftTerm")]),
         .testTarget(name: "TernCoreTests", dependencies: ["TernCore"], swiftSettings: strict),
+        .testTarget(name: "TernTermTests", dependencies: ["TernTerm"], swiftSettings: strict),
         .testTarget(name: "TernKeysTests", dependencies: ["TernKeys"], swiftSettings: strict),
         .testTarget(
             name: "TernSSHTests",

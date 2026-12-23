@@ -47,11 +47,26 @@ import Testing
         #expect(PasteInspector.inspect("a\u{1B}[201~b").hasControlCharacters)
         #expect(PasteInspector.sanitized("a\u{1B}[201~b\r\nc") == "a[201~b\nc")
         #expect(PasteInspector.sanitized("👩‍👩‍👧") == "👩‍👩‍👧")
+        #expect(PasteInspector.visible("a\u{202E}b\u{200B}\n\tc") == "a⟨U+202E⟩b⟨U+200B⟩\n\tc")
     }
 }
 
 @Suite struct ShellTextTests {
     @Test func quotes() { #expect(ShellText.quoted("it's; rm -rf /") == "'it'\\''s; rm -rf /'") }
+
+    /// The quote with a combining mark is one `Character`, but the shell sees a quote.
+    @Test(arguments: ["\u{301}", "\u{FE0F}", "\u{200D}"])
+    func quotesBeforeCombiningMarks(mark: String) throws {
+        let hostile = "a'\(mark); echo hacked; '"
+        let process = Process()
+        process.executableURL = URL(filePath: "/bin/sh")
+        process.arguments = ["-c", "printf %s " + ShellText.quoted(hostile)]
+        let pipe = Pipe()
+        process.standardOutput = pipe
+        try process.run()
+        let output = try #require(try pipe.fileHandleForReading.readToEnd())
+        #expect(output == Data(hostile.utf8))
+    }
 
     @Test(arguments: ["", "-x", "a b", "a;b", "a.b", "a:b", "ä", "$(id)", String(repeating: "a", count: 65)])
     func rejectsTmuxNames(name: String) { #expect(ShellText.tmuxCommand(session: name) == nil) }

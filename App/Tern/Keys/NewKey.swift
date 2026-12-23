@@ -52,6 +52,7 @@ struct KeyOptionsSection: View {
     var body: some View {
         Section {
             TextField("Name", text: $name)
+                .autocorrectionDisabled()  // iOS can sync learned words through iCloud.
             Toggle("Ask for Face ID Each Time", isOn: $confirmsEachUse)
         } footer: {
             Text("If this is on, each connection needs Face ID or your passcode, even while Tern is unlocked.")

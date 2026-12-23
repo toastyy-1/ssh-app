@@ -93,7 +93,9 @@ final class ConnectionNegotiator: SSHConnectionDelegate {
             case .key(let id):
                 return await key(id)
             case .savedPassword:
-                if let password = try? await credentials.password(for: host.id) { return .password(password) }
+                if isAccountCurrent, let password = try? await credentials.password(for: host.id) {
+                    return .password(password)
+                }
                 plan.savedPasswordWasMissing()
             case .askPassword(let isRetry):
                 let answer = await questions.ask(.password(isRetry: isRetry), host: host, owner: owner)
@@ -126,7 +128,7 @@ final class ConnectionNegotiator: SSHConnectionDelegate {
 
     func answers(to challenge: SSHChallenge) async -> [String]? {
         guard await waitForVault() else { return nil }
-        if plan.answersWithSavedPassword(challenge),
+        if isAccountCurrent, plan.answersWithSavedPassword(challenge),
             let password = try? await credentials.password(for: host.id)
         {
             return [password]
@@ -156,7 +158,7 @@ final class ConnectionNegotiator: SSHConnectionDelegate {
         stopReason = nil
         guard let password = passwordToSave else { return }
         passwordToSave = nil
-        guard vault.isUnlocked, (try? credentials.savePassword(password, for: host.id)) != nil else { return }
+        guard vault.isUnlocked, isAccountCurrent, (try? credentials.savePassword(password, for: host.id)) != nil else { return }
         // A saved password has an effect only if the server record uses it.
         try? vault.update { contents in
             guard let index = contents.hosts.firstIndex(where: { $0.id == host.id }),
@@ -164,6 +166,13 @@ final class ConnectionNegotiator: SSHConnectionDelegate {
             else { return }
             contents.hosts[index].authentication = .savedPassword
         }
+    }
+
+    /// False if the user changed the address or the user of this server after the connection started. The saved
+    /// password then belongs to another account, and this connection must not use or replace it.
+    private var isAccountCurrent: Bool {
+        guard let saved = vault.contents.hosts.first(where: { $0.id == host.id }) else { return false }
+        return saved.endpoint == host.endpoint && saved.username == host.username
     }
 
     private func waitForVault() async -> Bool {

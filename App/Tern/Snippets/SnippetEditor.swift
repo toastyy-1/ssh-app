@@ -21,7 +21,7 @@ struct SnippetEditor: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section { TextField("Title", text: $title) }
+                Section { TextField("Title", text: $title).autocorrectionDisabled() }
                 Section {
                     CodeField(
                         text: $command, label: "Command", placeholder: "tail -f {{file}}", minimumHeight: 90

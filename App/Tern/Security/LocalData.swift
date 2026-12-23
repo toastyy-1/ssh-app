@@ -4,12 +4,15 @@ import Foundation
 enum LocalData {
     /// Removes downloads, temporary files, caches and preferences.
     static func erase() throws {
+        SettingsStore.standard.removeAll()
+        // iOS itself can write there, for example the size of a panel.
         if let bundle = Bundle.main.bundleIdentifier {
             UserDefaults.standard.removePersistentDomain(forName: bundle)
         }
         // iOS itself uses the cache folder, and some of its files refuse to go. That is not an error for the user.
         try? eraseContents(of: .cachesDirectory)
         try eraseContents(of: .temporaryDirectory)
+        try eraseContents(of: LocalFiles.downloads)
         try eraseContents(of: .documentsDirectory)
     }
 

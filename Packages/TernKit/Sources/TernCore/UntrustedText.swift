@@ -60,6 +60,22 @@ public enum PasteInspector {
         return Report(lineCount: lines, hasControlCharacters: control)
     }
 
+    /// For a preview: replaces each invisible or direction-changing character with a mark such as `⟨U+202E⟩`. Joiners
+    /// inside an emoji also get a mark, because the preview must not hide anything.
+    public static func visible(_ text: String) -> String {
+        var output = String.UnicodeScalarView()
+        for scalar in text.unicodeScalars {
+            if scalar != "\n", scalar != "\t", UntrustedText.isUnsafe(scalar) {
+                let code = String(scalar.value, radix: 16, uppercase: true)
+                let zeros = String(repeating: "0", count: max(0, 4 - code.count))
+                output.append(contentsOf: "⟨U+\(zeros)\(code)⟩".unicodeScalars)
+            } else {
+                output.append(scalar)
+            }
+        }
+        return String(output)
+    }
+
     /// Removes control characters except tab and line breaks. This also removes ESC, so pasted text cannot end
     /// bracketed paste mode.
     public static func sanitized(_ text: String) -> String {

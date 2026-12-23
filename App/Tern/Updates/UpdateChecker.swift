@@ -24,7 +24,7 @@ import Observation
     @ObservationIgnored private let checksAutomatically: () -> Bool
     @ObservationIgnored private let load: @Sendable () async throws -> Data
     @ObservationIgnored private let openInstallLink: () async -> Bool
-    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private let defaults: SettingsStore
 
     private static let lastCheckKey = "updates.lastCheck"
     private static let lastAnswerKey = "updates.lastAnswer"
@@ -41,7 +41,7 @@ import Observation
 
     /// For tests.
     init(
-        checksAutomatically: @escaping () -> Bool, info: [String: Any], defaults: UserDefaults,
+        checksAutomatically: @escaping () -> Bool, info: [String: Any], defaults: SettingsStore,
         load: @escaping @Sendable () async throws -> Data, openInstallLink: @escaping () async -> Bool
     ) {
         self.checksAutomatically = checksAutomatically

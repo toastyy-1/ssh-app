@@ -12,6 +12,7 @@ final class AppModel {
     init() {
         LocalData.eraseIfUITestAsks()  // Must be first: the objects below read what it erases.
         LocalFiles.removeTemporaryFiles()
+        LocalPasteboard.protectSystemCopies()
         preferences = Preferences()
         vault = Vault()
         credentials = CredentialStore(vault: vault)

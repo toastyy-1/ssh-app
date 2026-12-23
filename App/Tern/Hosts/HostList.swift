@@ -20,8 +20,7 @@ struct HostList: View {
     @Environment(Vault.self) private var vault
     @Environment(SessionManager.self) private var sessions
     @Environment(\.credentials) private var credentials
-    // The order is not sensitive, and it is only about this screen, so it is not in `Preferences`.
-    @AppStorage("hostOrder") private var order = HostOrder.name
+    @Environment(Preferences.self) private var preferences
     @State private var query = ""
     @State private var sheet: Sheet?
     @State private var hostToDelete: Host?
@@ -66,7 +65,7 @@ struct HostList: View {
     }
 
     private var list: some View {
-        let sections = HostSection.make(from: vault.contents.hosts, matching: query, order: order)
+        let sections = HostSection.make(from: vault.contents.hosts, matching: query, order: preferences.hostOrder)
         return List {
             ForEach(sections) { section in
                 // One section with all servers needs no header: the title of the screen says the same.
@@ -133,7 +132,7 @@ struct HostList: View {
         if vault.contents.hosts.count > 1 {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu("Sort", systemImage: "arrow.up.arrow.down") {
-                    Picker("Sort By", selection: $order) {
+                    Picker("Sort By", selection: Bindable(preferences).hostOrder) {
                         ForEach(HostOrder.allCases) { Label($0.title, systemImage: $0.symbol) }
                     }
                 }

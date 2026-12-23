@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// Settings that are not sensitive. They are in `UserDefaults`, so the app can read them while the vault is locked.
+/// Settings that are not sensitive. They are not in the vault, so the app can read them while it is locked.
 ///
 /// Values from storage are not trusted: a damaged or old value becomes the default or the nearest permitted value.
 @Observable final class Preferences {
@@ -34,10 +34,11 @@ import Observation
     var keepsScreenOn: Bool { didSet { save(keepsScreenOn, .keepsScreenOn) } }
     var checksForUpdates: Bool { didSet { save(checksForUpdates, .checksForUpdates) } }
     var appearance: Appearance { didSet { save(appearance.rawValue, .appearance) } }
+    var hostOrder: HostOrder { didSet { save(hostOrder.rawValue, .hostOrder) } }
 
-    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private let defaults: SettingsStore
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: SettingsStore = .standard) {
         self.defaults = defaults
         let stored = Stored(defaults)
         lockDelay = stored.lockDelay
@@ -52,6 +53,7 @@ import Observation
         keepsScreenOn = stored.keepsScreenOn
         checksForUpdates = stored.checksForUpdates
         appearance = stored.appearance
+        hostOrder = stored.hostOrder
     }
 
     /// Goes back to the default values, also in storage.
@@ -69,6 +71,7 @@ import Observation
         keepsScreenOn = initial.keepsScreenOn
         checksForUpdates = initial.checksForUpdates
         appearance = initial.appearance
+        hostOrder = initial.hostOrder
         Key.allCases.forEach { defaults.removeObject(forKey: $0.rawValue) }
     }
 
@@ -83,7 +86,7 @@ import Observation
 
     enum Key: String, CaseIterable {
         case lockDelay, themeID, fontSize, cursorStyle, cursorBlinks, scrollbackLines, allowsClipboardWrite
-        case confirmsMultilinePaste, hapticsEnabled, keepsScreenOn, checksForUpdates, appearance
+        case confirmsMultilinePaste, hapticsEnabled, keepsScreenOn, checksForUpdates, appearance, hostOrder
     }
 
     private func save(_ value: Any, _ key: Key) {
@@ -105,8 +108,9 @@ private struct Stored {
     var keepsScreenOn = false
     var checksForUpdates = false
     var appearance = Appearance.system
+    var hostOrder = HostOrder.name
 
-    init(_ defaults: UserDefaults?) {
+    init(_ defaults: SettingsStore?) {
         guard let defaults else { return }
         func value<T>(_ key: Preferences.Key, _ type: T.Type) -> T? {
             defaults.object(forKey: key.rawValue) as? T
@@ -123,5 +127,6 @@ private struct Stored {
         keepsScreenOn = value(.keepsScreenOn, Bool.self) ?? keepsScreenOn
         checksForUpdates = value(.checksForUpdates, Bool.self) ?? checksForUpdates
         appearance = value(.appearance, String.self).flatMap(Appearance.init(rawValue:)) ?? appearance
+        hostOrder = value(.hostOrder, String.self).flatMap(HostOrder.init(rawValue:)) ?? hostOrder
     }
 }

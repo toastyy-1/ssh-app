@@ -86,11 +86,7 @@ private actor FakePage {
 }
 
 @MainActor @Suite struct UpdateCheckerTests {
-    private let defaults: UserDefaults
-
-    init() throws {
-        defaults = try #require(UserDefaults(suiteName: "UpdateCheckerTests.\(UUID().uuidString)"))
-    }
+    private let defaults = SettingsStore(file: nil)
 
     private func checker(_ page: FakePage, automatic: Bool = false, build: String = "700", opens: Bool = true) -> UpdateChecker {
         UpdateChecker(

@@ -2,8 +2,8 @@ import Foundation
 
 /// Files from servers on this iPhone.
 nonisolated enum LocalFiles {
-    /// The user sees this folder in the Files app under On My iPhone > Tern.
-    static var documents: URL { .documentsDirectory }
+    /// This is not `Documents`: the Files app and a computer could show that folder without the app lock.
+    static var downloads: URL { .applicationSupportDirectory.appending(path: "Downloads", directoryHint: .isDirectory) }
     /// Copies for the quick preview. The app deletes them when the preview closes.
     static var previews: URL { .temporaryDirectory.appending(path: "Previews", directoryHint: .isDirectory) }
     /// Downloads and uploads that are not complete.
@@ -32,8 +32,12 @@ nonisolated enum LocalFiles {
 
     /// Moves a complete download to `folder` under a free name. `moveItem` fails if the name is in use, so another
     /// file never disappears.
-    static func moveDownload(_ file: URL, named name: String, to folder: URL = documents) throws -> URL {
+    static func moveDownload(_ file: URL, named name: String, to folder: URL = downloads) throws -> URL {
         try protect(file)
+        try FileManager.default.createDirectory(
+            at: folder, withIntermediateDirectories: true, attributes: [.protectionKey: FileProtectionType.complete]
+        )
+        try protect(folder)
         let free = NameCollision.freeName(for: name) {
             FileManager.default.fileExists(atPath: folder.appending(path: $0).path(percentEncoded: false))
         }

@@ -4,7 +4,13 @@ import Foundation
 public enum ShellText {
     /// Puts text in single quotes, so that the shell does not interpret it.
     public static func quoted(_ text: String) -> String {
-        "'" + text.replacingOccurrences(of: "'", with: "'\\''") + "'"
+        // Work with scalars. A search for the character `'` does not find a `'` that has a combining mark after it.
+        var output = "'".unicodeScalars
+        for scalar in text.unicodeScalars {
+            if scalar == "'" { output.append(contentsOf: "'\\''".unicodeScalars) } else { output.append(scalar) }
+        }
+        output.append("'")
+        return String(output)
     }
 
     /// tmux does not permit `.` and `:` in a session name. We permit a small safe set.

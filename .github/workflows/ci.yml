@@ -30,7 +30,7 @@ jobs:
   kit-linux:
     name: TernKit (Linux, real OpenSSH)
     runs-on: ubuntu-24.04
-    container: swift:6.3.3-noble
+    container: swift:6.3.3-noble@sha256:d537278870c89bf370127584b7953f11885b9255b64970e681f7473a7cebfbc6
     timeout-minutes: 45
     env:
       # Tag V_10_6_P2. The runner's own OpenSSH is too old for ML-KEM.

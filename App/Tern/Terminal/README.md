@@ -1,11 +1,11 @@
 # Terminal
 
-The emulator is SwiftTerm 1.99.6. The server controls everything that the emulator reads, so we treat all output as hostile. This list says what a server can try and where we stop it. Read it again before each update of SwiftTerm.
+The emulator is SwiftTerm 1.99.6 from `Vendor/SwiftTerm`. The server controls everything that the emulator reads, so we treat all output as hostile. This list says what a server can try and where we stop it. Read it again before each update of SwiftTerm.
 
 | Sequence | What it could do | What Tern does |
 | --- | --- | --- |
 | OSC 52 write | Put a command on the pasteboard | Off by default. If it is on: at most 1 MB, control characters removed, only while the terminal is visible, with a notice (`serverSetClipboard`) |
-| OSC 52 read, OSC 5522 | Read or change the pasteboard | Always refused (`clipboardRead`, empty `kittyClipboardPolicy`) |
+| OSC 52 read, OSC 5522 | Read or change the pasteboard | Always refused (`clipboardRead`, empty `kittyClipboardPolicy`). The refusal repeats the `id` of the question: at most 512 bytes of `[a-zA-Z0-9-_+.]` and never a line break, so it cannot run a command |
 | `CSI 20 t`, `CSI 21 t` | Send the title back as typed text | SwiftTerm answers with an empty title |
 | DECRQSS, XTGETTCAP | Send the question back as typed text | SwiftTerm does not repeat unknown questions |
 | DECRQCRA | Read the screen with checksums | Off (`enableRectangularAreaChecksum`). SwiftTerm turns it **on** in debug builds |
@@ -15,6 +15,7 @@ The emulator is SwiftTerm 1.99.6. The server controls everything that the emulat
 | OSC 7, OSC 7501 | False folder or program state | Ignored |
 | OSC 0, 1, 2 | Hidden characters in the title | The session cleans the title with `UntrustedText.singleLine` |
 | BEL | Constant noise | At most one haptic tap each second |
+| Thousands of joining characters | Use memory: each one stores the longer cluster again | At most 16 scalars in one cell (patch in `Vendor/SwiftTerm`) |
 | Very long OSC | Use memory | 1 MB limit. The default is 65 MB |
 | Many questions | Fill the memory with answers | `InputQueue` has a limit, and output has back-pressure |
 
