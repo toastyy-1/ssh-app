@@ -41,7 +41,8 @@ private func usedMemory() -> Int {
         let before = usedMemory()
         let count = 200_000 / next.utf8.count
         terminal.feed(text: first + String(repeating: next, count: count))
-        #expect(usedMemory() - before < 60_000_000)
+        // Other tests use memory at the same time, so there is much room. Without the limit this needs many gigabytes.
+        #expect(usedMemory() - before < 300_000_000)
 
         for row in 0..<24 {
             for column in 0..<80 {

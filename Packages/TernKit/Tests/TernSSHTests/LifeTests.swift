@@ -309,13 +309,16 @@ struct UnreachableServerTests {
     }
 
     @Test func refused() async throws {
-        // A socket that has the port but does not listen. So no other test can take the port.
+        // A socket that has the port but does not listen. On Linux it stays open, so no other test can take the port. On
+        // macOS it must close first: Apple's kernel drops a request to such a socket and does not refuse it.
         #if canImport(Darwin)
         let descriptor = socket(AF_INET, SOCK_STREAM, 0)
         #else
         let descriptor = socket(AF_INET, Int32(SOCK_STREAM.rawValue), 0)
         #endif
+        #if !canImport(Darwin)
         defer { close(descriptor) }
+        #endif
         let address = try SocketAddress(ipAddress: "127.0.0.1", port: 0)
         let port = address.withSockAddr { pointer, size -> Int in
             #expect(bind(descriptor, pointer, socklen_t(size)) == 0)
@@ -327,6 +330,9 @@ struct UnreachableServerTests {
             #expect(result == 0)
             return Int(UInt16(bigEndian: bound.sin_port))
         }
+        #if canImport(Darwin)
+        close(descriptor)
+        #endif
         #expect(await connect(port: port) == .connectionRefused)
     }
 
