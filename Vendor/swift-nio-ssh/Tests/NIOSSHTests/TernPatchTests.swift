@@ -512,3 +512,31 @@ final class TernChildChannelPatchTests: XCTestCase {
         _ = try? parent.finish()
     }
 }
+
+/// The end of data can come from either side first.
+final class TernChannelEOFTests: XCTestCase {
+    private func activeChannel() throws -> ChildChannelStateMachine {
+        var machine = ChildChannelStateMachine(localChannelID: 1)
+        machine.sendChannelOpen(
+            .init(type: .session, senderChannel: 1, initialWindowSize: 1024, maximumPacketSize: 1024))
+        try machine.receiveChannelOpenConfirmation(
+            .init(recipientChannel: 1, senderChannel: 2, initialWindowSize: 1024, maximumPacketSize: 1024))
+        return machine
+    }
+
+    func testOurEOFIsPermittedAfterTheEOFOfThePeer() throws {
+        var machine = try self.activeChannel()
+        try machine.receiveChannelEOF(.init(recipientChannel: 1))
+        XCTAssertNoThrow(try machine.sendChannelEOF(.init(recipientChannel: 2)))
+        // The exit status comes after both EOF messages.
+        XCTAssertNoThrow(
+            try machine.receiveChannelRequest(.init(recipientChannel: 1, type: .exitStatus(0), wantReply: false)))
+        XCTAssertNoThrow(try machine.receiveChannelClose(.init(recipientChannel: 1)))
+    }
+
+    func testOurEOFIsPermittedOnlyOnce() throws {
+        var machine = try self.activeChannel()
+        XCTAssertNoThrow(try machine.sendChannelEOF(.init(recipientChannel: 2)))
+        XCTAssertThrowsError(try machine.sendChannelEOF(.init(recipientChannel: 2)))
+    }
+}

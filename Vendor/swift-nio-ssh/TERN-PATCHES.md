@@ -13,6 +13,7 @@ Only `Sources/NIOSSH`, `Tests/NIOSSHTests`, `Package.swift` and `LICENSE.txt` ar
 8. **Maximum packet size 0:** a channel whose peer announces this is refused. Upstream went into an endless loop.
 9. **Empty channel data:** dropped. It costs no window, so a server could fill the memory with it.
 10. **`NIOSSHDisconnectEvent`:** tells the client that the server sent `SSH_MSG_DISCONNECT`, and that the network did not just fail.
+11. **EOF after the EOF of the peer:** permitted. Upstream has two states exchanged in `sendChannelEOF`, so the channel closed with an error and the exit status was lost.
 
 `Tests/NIOSSHTests/TernPatchTests.swift` tests these changes.
 
