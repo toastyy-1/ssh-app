@@ -107,13 +107,13 @@ jobs:
         working-directory: App
         run: |
           set -o pipefail
-          # If the app uses a complete CPU core for 45 seconds, it probably hangs. Save where it is.
+          # The app can hang. Keep the newest stack sample of each app process, to see where it was.
           mkdir -p build/hangs
-          ( busy=0; while sleep 15; do
-              pid=$(pgrep -f 'Tern.app/Tern$' | head -1); [ -n "$pid" ] || { busy=0; continue; }
-              cpu=$(ps -o %cpu= -p "$pid" | cut -d. -f1 | tr -d ' ')
-              if [ "${cpu:-0}" -gt 85 ]; then busy=$((busy + 1)); else busy=0; fi
-              if [ "$busy" -eq 3 ]; then sample "$pid" 3 -mayDie -file "build/hangs/$pid.txt" > /dev/null 2>&1; fi
+          ( while sleep 20; do
+              for pid in $(pgrep -f 'Tern\.app/Tern( |$)'); do
+                sample "$pid" 1 -mayDie -file "build/hangs/new" > /dev/null 2>&1 \
+                  && { ps -o %cpu=,etime= -p "$pid"; cat build/hangs/new; } > "build/hangs/$pid.txt"
+              done
             done ) &
           watcher=$!
           trap 'kill $watcher 2>/dev/null || true' EXIT
@@ -122,7 +122,12 @@ jobs:
             -destination "$DESTINATION" \
             -derivedDataPath build -resultBundlePath build/result.xcresult > test.log 2>&1 \
             || { grep -E "error:|failed|✘|Testing failed" test.log | sort -u | head -100 || true; tail -40 test.log
-                 for file in build/hangs/*.txt; do [ -f "$file" ] && grep -A120 "Call graph" "$file" | cut -c1-220; done
+                 for file in build/hangs/*.txt; do
+                   [ -f "$file" ] || continue
+                   echo "::group::Last sample $file, CPU and age: $(head -1 "$file")"
+                   grep -A110 "Call graph" "$file" | cut -c1-200 || true
+                   echo "::endgroup::"
+                 done
                  exit 1; }
           grep -E "Executed|Test run with|TEST" test.log | tail -8
       - name: Export screenshots
