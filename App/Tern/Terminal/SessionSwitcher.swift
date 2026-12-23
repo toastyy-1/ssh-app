@@ -3,6 +3,7 @@ import SwiftUI
 /// All open terminals as cards.
 struct SessionSwitcher: View {
     @Environment(SessionManager.self) private var sessions
+    @Environment(Preferences.self) private var preferences
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -40,6 +41,8 @@ struct SessionSwitcher: View {
                 }
             }
         }
+        // Without this, the sheet takes its tint from the colours of the terminal behind it.
+        .presentationBackground(TerminalTheme.named(preferences.themeID).backgroundColor)
     }
 }
 
