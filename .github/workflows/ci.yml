@@ -107,14 +107,7 @@ jobs:
         working-directory: App
         run: |
           set -o pipefail
-          # The app can hang. Keep the newest stack sample of each app process, to see where it was.
-          mkdir -p build/hangs
-          ( while sleep 20; do
-              for pid in $(pgrep -f 'Tern\.app/Tern( |$)'); do
-                sample "$pid" 1 -mayDie -file "build/hangs/new" > /dev/null 2>&1 \
-                  && { ps -o %cpu=,etime= -p "$pid"; cat build/hangs/new; } > "build/hangs/$pid.txt"
-              done
-            done ) &
+          ../scripts/ci/sample-app.sh watch build/samples &
           watcher=$!
           trap 'kill $watcher 2>/dev/null || true' EXIT
           xcodebuild test-without-building \
@@ -122,12 +115,7 @@ jobs:
             -destination "$DESTINATION" \
             -derivedDataPath build -resultBundlePath build/result.xcresult > test.log 2>&1 \
             || { grep -E "error:|failed|✘|Testing failed" test.log | sort -u | head -100 || true; tail -40 test.log
-                 for file in build/hangs/*.txt; do
-                   [ -f "$file" ] || continue
-                   echo "::group::Last sample $file, CPU and age: $(head -1 "$file")"
-                   grep -A110 "Call graph" "$file" | cut -c1-200 || true
-                   echo "::endgroup::"
-                 done
+                 ../scripts/ci/sample-app.sh report build/samples
                  exit 1; }
           grep -E "Executed|Test run with|TEST" test.log | tail -8
       - name: Export screenshots
@@ -144,7 +132,7 @@ jobs:
             App/build/screenshots
             App/build.log
             App/test.log
-            App/build/hangs
+            App/build/samples
           if-no-files-found: ignore
           retention-days: 7
 
