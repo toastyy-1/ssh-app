@@ -52,16 +52,7 @@ private struct MainTabs: View {
             }
     }
 
-    @ViewBuilder private var tabs: some View {
-        // The accessory takes space even when its content is empty, so it exists only while there is a session.
-        if sessions.sessions.isEmpty {
-            tabView
-        } else {
-            tabView.tabViewBottomAccessory { SessionBar() }
-        }
-    }
-
-    private var tabView: some View {
+    private var tabs: some View {
         TabView(selection: $page) {
             Tab("Servers", systemImage: "server.rack", value: .servers) { HostList() }
                 .accessibilityIdentifier("tab.servers")
@@ -70,5 +61,7 @@ private struct MainTabs: View {
             Tab("Settings", systemImage: "gear", value: .settings) { SettingsRoot() }
                 .accessibilityIdentifier("tab.settings")
         }
+        // An `if` around the modifier would make new tabs when the first session opens, and all tabs lose their state.
+        .tabViewBottomAccessory(isEnabled: !sessions.sessions.isEmpty) { SessionBar() }
     }
 }

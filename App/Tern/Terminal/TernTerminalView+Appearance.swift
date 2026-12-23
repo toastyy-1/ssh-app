@@ -6,7 +6,6 @@ extension TernTerminalView {
         let palette = theme.palette
         nativeBackgroundColor = palette.background.uiColor
         nativeForegroundColor = palette.foreground.uiColor
-        backgroundColor = palette.background.uiColor
         caretColor = palette.cursor.uiColor
         caretTextColor = palette.background.uiColor
         selectedTextBackgroundColor = palette.selection.uiColor
@@ -18,6 +17,9 @@ extension TernTerminalView {
         updateColorScheme(theme.isDark ? .dark : .light)
         keyboardAppearance = theme.isDark ? .dark : .light
         indicatorStyle = theme.isDark ? .white : .black
+        // SwiftTerm draws empty cells transparent, above the layer colour that `nativeBackgroundColor` sets. In an opaque
+        // view, transparent becomes black. `UIView.backgroundColor` makes the view opaque, so do not set it here.
+        isOpaque = false
     }
 
     func applyCursor(_ style: CursorStyle, blinks: Bool) {

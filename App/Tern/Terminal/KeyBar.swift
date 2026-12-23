@@ -39,10 +39,11 @@ struct KeyBar: View {
                     controller.tapAlt()
                 }
                 KeyBarKey("tab", id: "tab", label: "Tab") { press(.tab) }
+                // The iPhone keyboard needs two taps for these, so they come before everything that has another way.
+                ForEach(KeyBarSymbol.common) { symbolKey($0) }
                 keyboardKey
                 KeyBarKey(symbol: "text.badge.plus", id: "snippets", label: "Snippets", action: showSnippets)
                 pasteKey
-                ForEach(KeyBarSymbol.common) { symbolKey($0) }
                 ForEach(KeyBarSymbol.more) { symbolKey($0) }
                 KeyBarKey("home", id: "home", label: "Home") { press(.home) }
                 KeyBarKey("end", id: "end", label: "End") { press(.end) }

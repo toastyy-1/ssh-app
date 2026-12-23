@@ -38,8 +38,12 @@ nonisolated struct HostDraft: Equatable, Sendable {
     static let defaultTmuxSession = "tern"
 
     /// A new server. If the user has a key, the key is the first choice, because it is safer than a password.
-    init(keys: [KeyRecord] = []) {
+    init(keys: [KeyRecord] = [], hosts: [Host] = []) {
         original = nil
+        // A colour that few servers have, so that the list is easy to read without any work.
+        tint = Host.Tint.allCases.min { first, second in
+            hosts.count { $0.tint == first } < hosts.count { $0.tint == second }
+        } ?? .blue
         if let key = keys.first {
             signIn = .key
             keyID = key.id

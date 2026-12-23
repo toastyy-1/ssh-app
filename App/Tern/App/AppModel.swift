@@ -14,6 +14,9 @@ final class AppModel {
         LocalFiles.removeTemporaryFiles()
         LocalPasteboard.protectSystemCopies()
         preferences = Preferences()
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-uitest-dark") { preferences.appearance = .dark }
+        #endif
         vault = Vault()
         credentials = CredentialStore(vault: vault)
         lock = AppLock(vault: vault, preferences: preferences)

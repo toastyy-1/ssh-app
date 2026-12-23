@@ -7,8 +7,8 @@ struct KeyBarSymbol: Identifiable {
     var id: String { text }
 
     static let common = [
-        KeyBarSymbol(text: "|", name: "Pipe"),
         KeyBarSymbol(text: "/", name: "Slash"),
+        KeyBarSymbol(text: "|", name: "Pipe"),
         KeyBarSymbol(text: "-", name: "Dash"),
         KeyBarSymbol(text: "~", name: "Tilde"),
     ]

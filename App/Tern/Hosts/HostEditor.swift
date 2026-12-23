@@ -46,17 +46,23 @@ struct HostEditor: View {
     private var form: some View {
         Form {
             Section {
-                addressField
-                TextField("User", text: $draft.username)
-                    .focused($focus, equals: .username)
-                    .submitLabel(.next)
-                    .onSubmit { focus = .name }
-                    .accessibilityIdentifier("editor.user")
-                TextField("Name (optional)", text: $draft.name)
-                    .textInputAutocapitalization(.words)
-                    .focused($focus, equals: .name)
-                    .submitLabel(.done)
-                    .accessibilityIdentifier("editor.name")
+                FieldRow("Address") { addressField }
+                FieldRow("User") {
+                    TextField("root", text: $draft.username)
+                        .focused($focus, equals: .username)
+                        .submitLabel(.next)
+                        .onSubmit { focus = .name }
+                        .accessibilityLabel("User")
+                        .accessibilityIdentifier("editor.user")
+                }
+                FieldRow("Name") {
+                    TextField("Optional", text: $draft.name)
+                        .textInputAutocapitalization(.words)
+                        .focused($focus, equals: .name)
+                        .submitLabel(.done)
+                        .accessibilityLabel("Name")
+                        .accessibilityIdentifier("editor.name")
+                }
             } footer: {
                 addressFooter
             }
@@ -83,7 +89,8 @@ struct HostEditor: View {
     }
 
     private var addressField: some View {
-        TextField("Address", text: $draft.address)
+        TextField("server.example.com", text: $draft.address)
+            .accessibilityLabel("Address")
             .keyboardType(.URL)
             .focused($focus, equals: .address)
             .submitLabel(.next)
@@ -102,7 +109,7 @@ struct HostEditor: View {
         } else if let problem = draft.usernameProblem {
             ProblemText(problem)
         } else if host == nil {
-            Text("For example server.example.com. You can also paste a complete ssh command.")
+            Text("You can also paste a complete ssh command.")
         }
     }
 
@@ -134,7 +141,7 @@ struct HostEditor: View {
     private func load() {
         guard !hasLoaded else { return }
         hasLoaded = true
-        draft = host.map { HostDraft($0) } ?? HostDraft(keys: vault.contents.keys)
+        draft = host.map { HostDraft($0) } ?? HostDraft(keys: vault.contents.keys, hosts: vault.contents.hosts)
         initial = draft
         if host == nil { focus = .address }
     }
@@ -172,5 +179,30 @@ struct ProblemText: View {
             Image(systemName: "exclamationmark.circle")
         }
         .foregroundStyle(.red)
+    }
+}
+
+/// A field with a label that stays visible when the field has text.
+private struct FieldRow<Field: View>: View {
+    private let title: LocalizedStringKey
+    private let field: Field
+    @ScaledMetric(relativeTo: .body) private var labelWidth: CGFloat = 78
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    init(_ title: LocalizedStringKey, @ViewBuilder field: () -> Field) {
+        self.title = title
+        self.field = field()
+    }
+
+    var body: some View {
+        // Very large text needs the complete width for the field.
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 8))
+        layout {
+            Text(title)
+                .frame(minWidth: typeSize.isAccessibilitySize ? 0 : labelWidth, alignment: .leading)
+                .accessibilityHidden(true)
+            field
+        }
     }
 }

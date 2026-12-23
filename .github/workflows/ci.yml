@@ -107,11 +107,23 @@ jobs:
         working-directory: App
         run: |
           set -o pipefail
+          # If the app uses a complete CPU core for 45 seconds, it probably hangs. Save where it is.
+          mkdir -p build/hangs
+          ( busy=0; while sleep 15; do
+              pid=$(pgrep -f 'Tern.app/Tern$' | head -1); [ -n "$pid" ] || { busy=0; continue; }
+              cpu=$(ps -o %cpu= -p "$pid" | cut -d. -f1 | tr -d ' ')
+              if [ "${cpu:-0}" -gt 85 ]; then busy=$((busy + 1)); else busy=0; fi
+              if [ "$busy" -eq 3 ]; then sample "$pid" 3 -mayDie -file "build/hangs/$pid.txt" > /dev/null 2>&1; fi
+            done ) &
+          watcher=$!
+          trap 'kill $watcher 2>/dev/null || true' EXIT
           xcodebuild test-without-building \
             -project Tern.xcodeproj -scheme Tern \
             -destination "$DESTINATION" \
             -derivedDataPath build -resultBundlePath build/result.xcresult > test.log 2>&1 \
-            || { grep -E "error:|failed|✘|Testing failed" test.log | sort -u | head -100 || true; tail -40 test.log; exit 1; }
+            || { grep -E "error:|failed|✘|Testing failed" test.log | sort -u | head -100 || true; tail -40 test.log
+                 for file in build/hangs/*.txt; do [ -f "$file" ] && grep -A120 "Call graph" "$file" | cut -c1-220; done
+                 exit 1; }
           grep -E "Executed|Test run with|TEST" test.log | tail -8
       - name: Export screenshots
         if: always()
@@ -127,5 +139,6 @@ jobs:
             App/build/screenshots
             App/build.log
             App/test.log
+            App/build/hangs
           if-no-files-found: ignore
           retention-days: 7

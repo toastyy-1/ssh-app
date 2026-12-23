@@ -13,9 +13,26 @@ final class ScreenshotTests: XCTestCase {
     @MainActor func testMainFlowLight() { mainFlow(prefix: "light") }
 
     @MainActor func testMainFlowDark() {
-        XCUIDevice.shared.appearance = .dark
-        defer { XCUIDevice.shared.appearance = .light }
+        app.launchArguments.append("-uitest-dark")
         mainFlow(prefix: "dark")
+    }
+
+    /// The pages that ask the user something. The demo shell asks if the address starts with one of these words.
+    @MainActor func testQuestions() {
+        app.launchArguments.append("-uitest-dark")
+        start()
+        for (word, name) in [("new", "Trust"), ("password", "Password"), ("code", "Code")] {
+            addServer(address: "deploy@\(word).example.com", name: name)
+            row(name).tap()
+            settle(3)
+            capture("question-\(word)")
+            app.buttons["question.cancel"].firstMatch.tap()
+            settle(1.5)
+            capture("question-\(word)-cancelled")
+            let dismiss = app.descendants(matching: .any)["terminal.dismiss"].firstMatch
+            if dismiss.waitForExistence(timeout: 3), dismiss.isHittable { dismiss.tap() }
+            settle(1)
+        }
     }
 
     @MainActor func testLargeText() {
@@ -45,14 +62,16 @@ final class ScreenshotTests: XCTestCase {
         row("Web 01").tap()
         let terminal = app.descendants(matching: .any)["terminal.screen"].firstMatch
         XCTAssert(terminal.waitForExistence(timeout: 10))
-        settle(2)
+        // The demo shell connects after a moment.
+        settle(4)
         capture("\(prefix)-05-terminal")
 
         app.descendants(matching: .any)["terminal.menu"].firstMatch.tap()
         settle(1)
         capture("\(prefix)-06-terminal-menu")
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)).tap()
-        settle(1)
+        // Beside the menu. This tap only closes it.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.5)).tap()
+        settle(1.5)
 
         app.descendants(matching: .any)["terminal.title"].firstMatch.tap()
         settle(1.5)

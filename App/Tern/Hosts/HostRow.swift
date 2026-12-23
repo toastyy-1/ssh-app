@@ -4,6 +4,7 @@ import TernCore
 struct HostRow: View {
     let host: Host
     let isConnected: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         HStack(spacing: 12) {
@@ -16,7 +17,7 @@ struct HostRow: View {
                     .foregroundStyle(.secondary)
                     .truncationMode(.middle)
             }
-            .lineLimit(1)
+            .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
             Spacer(minLength: 8)
             if isConnected {
                 Circle()

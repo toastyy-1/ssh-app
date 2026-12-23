@@ -29,7 +29,7 @@ The [security model](docs/SECURITY.md) also says what Tern does not protect agai
 
 ## Build
 
-You need a Mac with Xcode 27. The minimum system is iOS 26.
+You need a Mac with Xcode 26.6 or 27. The minimum system is iOS 26.1.
 
 ```sh
 git clone https://github.com/toastyy-1/ssh-app.git
