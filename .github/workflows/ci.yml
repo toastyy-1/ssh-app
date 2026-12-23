@@ -71,18 +71,24 @@ jobs:
           swift test
 
   app:
-    name: App (${{ matrix.runner }})
-    # GitHub is often short of arm64 Macs. The Intel Macs are another pool, so one of the two gives an early result.
+    name: App (${{ matrix.tests }}, ${{ matrix.runner }})
+    # Intel Macs are available, but a simulator overloads them so much that UI tests cannot work: the load goes up to
+    # 800. So they run the unit tests, and the arm64 Macs run all tests. GitHub is often short of arm64 Macs, so a
+    # release does not wait for one (`github.workflow` is then "Release"). Look at the CI run of the branch instead.
     # Xcode 26.6 is sufficient: the app needs no API that is newer than iOS 26, and the build also runs on iOS 27.
     strategy:
       fail-fast: false
       matrix:
-        runner: [macos-26, macos-26-intel]
+        include: >-
+          ${{ fromJSON(github.workflow == 'CI'
+            && '[{"runner":"macos-26-intel","tests":"unit tests"},{"runner":"macos-26","tests":"all tests"}]'
+            || '[{"runner":"macos-26-intel","tests":"unit tests"}]') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
       DESTINATION: platform=iOS Simulator,name=iPhone 17 Pro
+      ONLY: ${{ matrix.tests == 'unit tests' && 'TernTests' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -104,6 +110,7 @@ jobs:
                  tail -25 build.log; exit 1; }
           grep -E "warning:" build.log | grep "/App/" | sort -u | head -50 || true
       - name: Start the simulator
+        if: matrix.tests == 'all tests'
         run: |
           name=${DESTINATION##*name=}
           id=$(xcrun simctl list devices available | grep -E "^ +$name \(" | tail -1 | grep -oE '[0-9A-F-]{36}')
@@ -126,7 +133,8 @@ jobs:
           xcodebuild test-without-building \
             -project Tern.xcodeproj -scheme Tern \
             -destination "$DESTINATION" \
-            -derivedDataPath build -resultBundlePath build/result.xcresult > test.log 2>&1 \
+            -derivedDataPath build -resultBundlePath build/result.xcresult \
+            ${ONLY:+"-only-testing:$ONLY"} > test.log 2>&1 \
             || { grep -E "error:|failed|✘|Testing failed" test.log | sort -u | head -100 || true; tail -40 test.log
                  ../scripts/ci/sample-app.sh report build/samples
                  exit 1; }
