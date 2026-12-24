@@ -131,9 +131,9 @@ struct ConnectionNegotiatorTests {
         vault.stored.keys = [record]
         let negotiator = negotiator(.sample(authentication: .key(record.id)))
         let sign = try #require(await signer(negotiator))
-        async let signature = sign([1])
+        let signature = Task { try await sign([1]) }
         await answer(nil)
-        await #expect(throws: SSHError.cancelled) { try await signature }
+        await #expect(throws: SSHError.cancelled) { try await signature.value }
         #expect(negotiator.stopReason == .failed(.cancelled))
     }
 
