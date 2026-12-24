@@ -21,6 +21,7 @@ A private, secure SSH terminal for iPhone. It has no account and no cloud, and a
 
 - **On this iPhone only.** No iCloud, no analytics, no crash reports. Files are excluded from the device backup. If you lose the iPhone, the data is lost, so keep a second way to enter your servers.
 - **Keys in hardware.** New keys are made in the Secure Enclave and cannot leave it. Imported keys and passwords are in the Keychain behind Face ID or the passcode.
+- **Security keys.** Sign in with the OpenPGP authentication key (Ed25519 or ECDSA) of a YubiKey over USB-C or NFC, or of a Ledger over USB-C. Ledger's OpenPGP app has no Bluetooth.
 - **Encrypted server list.** App lock drops the key of the encrypted file. It is not only a cover.
 - **Modern algorithms only,** with post-quantum key exchange (ML-KEM-768 with X25519) if the server supports it. A changed host key blocks the connection.
 - **Two kinds of network connection:** to your servers, and to the update page if you permit it.

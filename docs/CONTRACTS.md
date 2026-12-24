@@ -42,7 +42,25 @@ public struct SigningKey: Sendable {
     public init(_ key: SecureEnclave.P256.Signing.PrivateKey)
     #endif
     public var publicKeyLine: String { get }
-    public var nioKey: NIOSSHPrivateKey { get }
+    /// A key on another device. `sign` returns 64 bytes for Ed25519, and `r || s` for ECDSA. It can take as long as the user needs.
+    public init?(publicKeyLine: String, sign: @escaping @Sendable (_ message: [UInt8]) async throws -> [UInt8])
+}
+```
+
+## TernCard
+
+```swift
+/// The app has one for USB and one for NFC.
+public protocol CardTransport: Sendable {
+    func transmit(_ command: [UInt8]) async throws -> [UInt8]
+}
+
+public struct OpenPGPCard: Sendable {
+    public init(_ transport: any CardTransport) async throws             // throws CardError or an error of the transport
+    public let identity: HardwareKey
+    public func authenticationKey() async throws -> Key                  // needs no PIN
+    /// Sends the PIN only if the card has this key. Nil = the device asks for the PIN itself.
+    public func sign(_ message: [UInt8], with publicKeyLine: String, pin: String?) async throws -> [UInt8]
 }
 ```
 
