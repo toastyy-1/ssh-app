@@ -1,6 +1,32 @@
 import Foundation
 
-/// Public information about a user key. The private part is in the Keychain or in the Secure Enclave.
+/// A separate device that holds a private key, for example a YubiKey or a Ledger.
+public struct HardwareKey: Codable, Hashable, Sendable {
+    /// The number that the OpenPGP card registry gave to the manufacturer.
+    public var manufacturer: UInt16
+    /// Eight hexadecimal digits, as `gpg --card-status` shows them.
+    public var serialNumber: String
+
+    public init(manufacturer: UInt16, serialNumber: String) {
+        self.manufacturer = manufacturer
+        self.serialNumber = serialNumber
+    }
+
+    private var isLedger: Bool { manufacturer == 0x2C97 }
+
+    public var productName: String {
+        if isLedger { return "Ledger" }
+        return manufacturer == 0x0006 ? "YubiKey" : "Smart Card"
+    }
+
+    /// The device has a screen for the PIN, so Tern never sees it.
+    public var asksForPINItself: Bool { isLedger }
+    /// The OpenPGP app of Ledger works only over USB: it has neither NFC nor Bluetooth.
+    public var supportsNFC: Bool { !isLedger }
+}
+
+/// Public information about a user key. The private part is in the Keychain, in the Secure Enclave or on a
+/// ``HardwareKey``.
 public struct KeyRecord: Identifiable, Codable, Hashable, Sendable {
     public enum Kind: String, Codable, Sendable {
         /// P-256 in the Secure Enclave. The private key cannot leave the device.
@@ -21,10 +47,12 @@ public struct KeyRecord: Identifiable, Codable, Hashable, Sendable {
     /// If true, each signature needs Face ID or the passcode, even when the app is already unlocked.
     public var confirmsEachUse: Bool
     public var createdAt: Date
+    /// The device with the private key. Nil if the key is on this iPhone.
+    public var hardware: HardwareKey?
 
     public init(
         id: UUID = UUID(), name: String, kind: Kind, publicKey: String, fingerprint: String,
-        confirmsEachUse: Bool, createdAt: Date = Date()
+        confirmsEachUse: Bool, createdAt: Date = Date(), hardware: HardwareKey? = nil
     ) {
         self.id = id
         self.name = name
@@ -33,6 +61,7 @@ public struct KeyRecord: Identifiable, Codable, Hashable, Sendable {
         self.fingerprint = fingerprint
         self.confirmsEachUse = confirmsEachUse
         self.createdAt = createdAt
+        self.hardware = hardware
     }
 }
 

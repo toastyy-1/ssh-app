@@ -15,6 +15,7 @@ final class ConnectionNegotiator: SSHConnectionDelegate {
     private let owner: UUID
     private let vault: any HostVault
     private let credentials: any SignInSecrets
+    private let hardwareKeys: any HardwareKeyReading
     private let questions: QuestionQueue
 
     private var plan: CredentialPlan
@@ -23,12 +24,14 @@ final class ConnectionNegotiator: SSHConnectionDelegate {
     private var banner: String?
 
     init(
-        host: Host, owner: UUID, vault: any HostVault, credentials: any SignInSecrets, questions: QuestionQueue
+        host: Host, owner: UUID, vault: any HostVault, credentials: any SignInSecrets,
+        hardwareKeys: any HardwareKeyReading, questions: QuestionQueue
     ) {
         self.host = host
         self.owner = owner
         self.vault = vault
         self.credentials = credentials
+        self.hardwareKeys = hardwareKeys
         self.questions = questions
         plan = CredentialPlan(authentication: host.authentication)
     }
@@ -119,11 +122,28 @@ final class ConnectionNegotiator: SSHConnectionDelegate {
             stopReason = .keyMissing
             return nil
         }
+        if record.hardware != nil {
+            let key = SigningKey(publicKeyLine: record.publicKey) { try await self.signature(of: $0, with: record) }
+            if key == nil { stopReason = .keyUnavailable }
+            return key.map { .key($0) }
+        }
         guard let key = try? await credentials.signingKey(for: record) else {
             stopReason = .keyUnavailable
             return nil
         }
         return .key(key)
+    }
+
+    /// The user connects the security key now. The sheet does the work and shows the errors.
+    private func signature(of message: [UInt8], with key: KeyRecord) async throws -> [UInt8] {
+        guard await waitForVault() else { throw SSHError.cancelled }
+        let request = HardwareKeyRequest(key: key, message: message, reader: hardwareKeys)
+        guard case .signature(let signature)? = await questions.ask(.hardwareKey(request), host: host, owner: owner)
+        else {
+            stopReason = .failed(.cancelled)
+            throw SSHError.cancelled
+        }
+        return signature
     }
 
     func answers(to challenge: SSHChallenge) async -> [String]? {

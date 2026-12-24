@@ -1,5 +1,6 @@
 import Foundation
 import LocalAuthentication
+import TernCard
 import TernKeys
 import TernSFTP
 import TernSSH
@@ -11,7 +12,8 @@ nonisolated enum ErrorText {
     static func isCancellation(_ error: any Error) -> Bool {
         switch error {
         case is CancellationError: true
-        case SFTPError.cancelled, SSHError.cancelled, VaultError.cancelled: true
+        case SFTPError.cancelled, SSHError.cancelled, VaultError.cancelled, HardwareKeyError.cancelled:
+            true
         case let error as LAError: [.userCancel, .systemCancel, .appCancel].contains(error.code)
         case let error as CocoaError: error.code == .userCancelled
         default: false
@@ -21,6 +23,8 @@ nonisolated enum ErrorText {
     static func message(for error: any Error) -> String {
         switch error {
         case let error as KeyImportError: message(for: error)
+        case let error as CardError: message(for: error)
+        case let error as HardwareKeyError: message(for: error)
         case let error as SFTPError: message(for: error)
         case let error as SSHError: message(for: error)
         case let error as LAError: message(for: error)
@@ -45,6 +49,36 @@ nonisolated enum ErrorText {
         case .unsupportedCipher:
             "This key is encrypted in a way that Tern does not support. Change its passphrase with ssh-keygen and try again."
         case .damaged: "This key is incomplete or damaged. Copy the complete file and try again."
+        }
+    }
+
+    private static func message(for error: CardError) -> String {
+        switch error {
+        case .noOpenPGP: "Tern found no OpenPGP application. On a Ledger, open the OpenPGP app and try again."
+        case .noAuthenticationKey:
+            "This device has no authentication key yet. Create one with GnuPG on a computer (gpg --edit-card)."
+        case .unsupportedKey(let name):
+            name == "RSA"
+                ? "The authentication key is an RSA key. Tern needs an Ed25519 or ECDSA key. Change it with GnuPG on a computer."
+                : "Tern does not support the type of the authentication key. It needs an Ed25519 or ECDSA key."
+        case .differentKey: "This is a different security key, or its authentication key has changed."
+        case .wrongPIN(let left?): "The PIN is not correct. Attempts left: \(left)."
+        case .wrongPIN(nil): "The PIN is not correct."
+        case .pinBlocked: "The PIN is blocked after too many wrong attempts. Unblock it with GnuPG on a computer."
+        case .derivedPIN: "This device uses a derived PIN (KDF), which Tern does not support."
+        case .notConfirmed: "The device did not sign. Touch the key, or confirm on its screen, and try again."
+        case .refused(let status): "The device refused the request (code \(String(format: "%04X", status)))."
+        case .damagedAnswer: "The device sent an answer that Tern does not understand."
+        }
+    }
+
+    private static func message(for error: HardwareKeyError) -> String {
+        switch error {
+        case .nothingConnected: "Connect your security key to this iPhone. On a Ledger, open the OpenPGP app first."
+        case .nfcUnavailable: "NFC is not available. Use a cable."
+        case .connectionLost: "The connection to the key stopped. Do not move the key, and try again."
+        case .timedOut: "Tern found no key. Hold it near the top of this iPhone and try again."
+        case .cancelled: "You cancelled the action."
         }
     }
 

@@ -204,10 +204,13 @@ class ConnectTests(unittest.TestCase):
     def test_prepare(self):
         client = FakeClient()
         with contextlib.redirect_stdout(io.StringIO()) as log:
-            asc.ensure_bundle_id(client, BUNDLE)
+            asc.ensure_nfc(client, asc.ensure_bundle_id(client, BUNDLE))
+            asc.ensure_nfc(client, "with-nfc")
             asc.ensure_devices(client, ["NEW-DEVICE", "OFF-DEVICE", "ON-DEVICE"])
         self.assertEqual([(method, path) for method, path, _ in client.changes],
-                         [("POST", "bundleIds"), ("POST", "devices"), ("PATCH", "devices/id-off")])
+                         [("POST", "bundleIds"), ("POST", "bundleIdCapabilities"), ("POST", "devices"),
+                          ("PATCH", "devices/id-off")])
+        self.assertEqual(client.changes[1][2]["data"]["relationships"]["bundleId"]["data"]["id"], "id")
         self.assertEqual(client.changes[0][2]["data"]["attributes"]["identifier"], BUNDLE)
         self.assertNotIn("DEVICE", log.getvalue())
         with self.assertRaises(asc.SetupError), contextlib.redirect_stdout(io.StringIO()):
@@ -227,6 +230,9 @@ class FakeClient:
                 for name, status in (("off", "DISABLED"), ("on", "ENABLED"), ("waiting", "PROCESSING"))]
 
     def call(self, method, path, query=None, body=None):
+        if method == "GET":
+            names = ["IN_APP_PURCHASE"] + ["NFC_TAG_READING"] * ("with-nfc" in path)
+            return {"data": [{"attributes": {"capabilityType": name}} for name in names]}
         self.changes.append((method, path, body))
         return {"data": {"id": "id", "attributes": {"status": "ENABLED"}}}
 
@@ -258,8 +264,24 @@ class SigningTests(unittest.TestCase):
             "com.apple.developer.team-identifier": "ABCDE12345",
             "get-task-allow": False,
             "keychain-access-groups": [f"ABCDE12345.{BUNDLE}"],
+            "com.apple.security.smartcard": True,
         })
         self.assertIs(signing.entitlements(with_entitlements(get_task_allow=True), BUNDLE)["get-task-allow"], True)
+
+    def test_nfc_needs_the_permission_of_the_profile(self):
+        def signed(formats):
+            allowed = profile(Entitlements={**profile()["Entitlements"], signing.NFC: formats})
+            return signing.entitlements(allowed, BUNDLE).get(signing.NFC)
+        self.assertEqual(signed(["NDEF", "TAG"]), ["TAG"])
+        self.assertIsNone(signed(["NDEF"]))
+
+    def test_entitlements_of_the_project(self):
+        """Xcode and the release pipeline must give the app the same rights."""
+        root = pathlib.Path(signing.__file__).resolve().parents[2]
+        project = signing.load(root / "App/Config/Tern.entitlements")
+        seed, _ = signing.export_files("ABCDE12345", BUNDLE)
+        self.assertEqual(project, {signing.SMART_CARD: True, signing.NFC: ["TAG"]})
+        self.assertLessEqual(project.items(), seed.items())
 
     def app(self, **changes):
         base = {

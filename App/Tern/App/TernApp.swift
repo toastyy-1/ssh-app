@@ -16,6 +16,7 @@ struct TernApp: App {
                 .environment(model.sessions)
                 .environment(model.updates)
                 .environment(\.credentials, model.credentials)
+                .environment(\.hardwareKeys, model.hardwareKeys)
                 .preferredColorScheme(model.preferences.appearance.colorScheme)
         }
         .onChange(of: scenePhase, initial: true) { _, phase in

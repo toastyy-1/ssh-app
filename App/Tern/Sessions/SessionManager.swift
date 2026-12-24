@@ -21,21 +21,25 @@ final class SessionManager {
     /// The demo mode for screenshots has no vault and no network.
     @ObservationIgnored private let isDemo: Bool
 
-    convenience init(vault: Vault, credentials: CredentialStore, preferences: Preferences) {
+    convenience init(
+        vault: Vault, credentials: CredentialStore, hardwareKeys: HardwareKeyReader, preferences: Preferences
+    ) {
         #if DEBUG
         if DemoOpener.isEnabled {
             self.init(
-                vault: vault, credentials: credentials, preferences: preferences, opener: DemoOpener(), isDemo: true)
+                vault: vault, credentials: credentials, hardwareKeys: hardwareKeys, preferences: preferences,
+                opener: DemoOpener(), isDemo: true)
             return
         }
         #endif
         self.init(
-            vault: vault, credentials: credentials, preferences: preferences, opener: SSHOpener(), isDemo: false)
+            vault: vault, credentials: credentials, hardwareKeys: hardwareKeys, preferences: preferences,
+            opener: SSHOpener(), isDemo: false)
     }
 
     init(
-        vault: Vault, credentials: CredentialStore, preferences: Preferences, opener: any ConnectionOpening,
-        isDemo: Bool
+        vault: Vault, credentials: CredentialStore, hardwareKeys: any HardwareKeyReading, preferences: Preferences,
+        opener: any ConnectionOpening, isDemo: Bool
     ) {
         let questions = QuestionQueue()
         self.vault = vault
@@ -46,7 +50,8 @@ final class SessionManager {
             opener: opener,
             makeDelegate: { host, owner in
                 ConnectionNegotiator(
-                    host: host, owner: owner, vault: vault, credentials: credentials, questions: questions)
+                    host: host, owner: owner, vault: vault, credentials: credentials, hardwareKeys: hardwareKeys,
+                    questions: questions)
             },
             attemptDidEnd: { questions.cancel(owner: $0) }
         )

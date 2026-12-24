@@ -17,6 +17,8 @@ struct SessionQuestionSheet: View {
                 PasswordQuestionView(host: question.host, isRetry: isRetry, answer: question.answer)
             case .challenge(let challenge):
                 ChallengeView(host: question.host, challenge: challenge, answer: question.answer)
+            case .hardwareKey(let request):
+                HardwareKeyQuestionView(host: question.host, request: request, answer: question.answer)
             }
         }
     }

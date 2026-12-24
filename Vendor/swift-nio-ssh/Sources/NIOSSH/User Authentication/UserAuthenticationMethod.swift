@@ -11,6 +11,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 //===----------------------------------------------------------------------===//
+import Crypto
+import Foundation
 import NIOCore
 
 /// The user authentication modes available at this point in time.
@@ -200,10 +202,32 @@ extension NIOSSHUserAuthenticationOffer {
 
         /// TERN PATCH: the client would like to perform keyboard-interactive authentication (RFC 4256).
         case keyboardInteractive
+
+        /// TERN PATCH: like ``privateKey(_:)``, but something outside the library makes the signature.
+        case externalKey(ExternalKey)
     }
 }
 
 extension NIOSSHUserAuthenticationOffer.Offer {
+    /// TERN PATCH: a key that this process cannot use directly, for example on a smart card. A signature can take as
+    /// long as a person needs, so it does not block the event loop.
+    public struct ExternalKey: Sendable {
+        /// The key that is sent to the server.
+        public var publicKey: NIOSSHPublicKey
+
+        /// Signs the bytes and completes the promise with the raw signature: 64 bytes for Ed25519, `r || s` for ECDSA.
+        /// It is called on the event loop. The library checks the signature before it sends it.
+        public var sign: @Sendable (_ payload: [UInt8], _ signature: EventLoopPromise<[UInt8]>) -> Void
+
+        public init(
+            publicKey: NIOSSHPublicKey,
+            sign: @escaping @Sendable (_ payload: [UInt8], _ signature: EventLoopPromise<[UInt8]>) -> Void
+        ) {
+            self.publicKey = publicKey
+            self.sign = sign
+        }
+    }
+
     /// Information provided by the client when attempting to perform private key authentication.
     public struct PrivateKey: Sendable {
         /// The client's private key.
@@ -271,6 +295,58 @@ extension SSHMessage.UserAuthRequestMessage {
             self.method = .none
         case .keyboardInteractive:
             self.method = .keyboardInteractive
+        case .externalKey:
+            // `make(request:sessionID:loop:)` handles this case.
+            throw NIOSSHError.invalidUserAuthSignature
+        }
+    }
+
+    /// TERN PATCH: the same as `init(request:sessionID:)`, but it can wait for the signature of an external key.
+    static func make(
+        request: NIOSSHUserAuthenticationOffer,
+        sessionID: ByteBuffer,
+        loop: any EventLoop
+    ) -> EventLoopFuture<Self> {
+        guard case .externalKey(let key) = request.offer else {
+            return loop.makeCompletedFuture { try Self(request: request, sessionID: sessionID) }
+        }
+        let service = "ssh-connection"
+        let payload = UserAuthSignablePayload(
+            sessionIdentifier: sessionID,
+            userName: request.username,
+            serviceName: service,
+            publicKey: key.publicKey
+        )
+        let promise = loop.makePromise(of: [UInt8].self)
+        key.sign(Array(payload.bytes.readableBytesView), promise)
+        return promise.futureResult.flatMapThrowing { raw in
+            let signature = try NIOSSHSignature(rawRepresentation: raw, for: key.publicKey)
+            guard key.publicKey.isValidSignature(signature, for: payload) else {
+                throw NIOSSHError.invalidUserAuthSignature
+            }
+            return Self(
+                username: request.username,
+                service: service,
+                method: .publicKey(.known(key: key.publicKey, signature: signature))
+            )
+        }
+    }
+}
+
+extension NIOSSHSignature {
+    /// TERN PATCH: reads a raw signature that something outside the library made.
+    fileprivate init(rawRepresentation raw: [UInt8], for key: NIOSSHPublicKey) throws {
+        switch key.backingKey {
+        case .ed25519:
+            self.init(backingSignature: .ed25519(.data(Data(raw))))
+        case .ecdsaP256:
+            self.init(backingSignature: .ecdsaP256(try .init(rawRepresentation: raw)))
+        case .ecdsaP384:
+            self.init(backingSignature: .ecdsaP384(try .init(rawRepresentation: raw)))
+        case .ecdsaP521:
+            self.init(backingSignature: .ecdsaP521(try .init(rawRepresentation: raw)))
+        case .certified:
+            throw NIOSSHError.invalidUserAuthSignature
         }
     }
 }

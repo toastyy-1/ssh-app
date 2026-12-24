@@ -2,7 +2,7 @@
 """Prepares the Apple developer account through the App Store Connect API.
 
     asc.py key-file <path>   writes ASC_KEY_P8 (text or base64) to a file that only this user can read
-    asc.py prepare <path>    registers the bundle identifier and the devices, if necessary
+    asc.py prepare <path>    registers the bundle identifier, NFC and the devices, if necessary
 
 Environment: ASC_KEY_P8, ASC_KEY_ID, ASC_ISSUER_ID, APPLE_TEAM_ID, DEVICE_UDIDS, BUNDLE_ID.
 Uses only the Python standard library and the openssl command.
@@ -133,16 +133,31 @@ def ensure_bundle_id(client, bundle_id):
     for item in client.pages("bundleIds", {"filter[identifier]": bundle_id, "limit": 200}):
         if item["attributes"]["identifier"] == bundle_id:
             print("The bundle identifier is registered.")
-            return
+            return item["id"]
     attributes = {"identifier": bundle_id, "name": "Tern", "platform": "IOS"}
     try:
-        client.call("POST", "bundleIds", body={"data": {"type": "bundleIds", "attributes": attributes}})
+        item = client.call("POST", "bundleIds", body={"data": {"type": "bundleIds", "attributes": attributes}})["data"]
     except APIError as error:
         if error.status == 409:
             raise SetupError(f"Apple refused the bundle identifier {bundle_id}. Another team probably has it. "
                              "Choose a different one in the repository variable BUNDLE_ID.") from None
         raise
     print("The bundle identifier was registered.")
+    return item["id"]
+
+
+def ensure_nfc(client, bundle):
+    """Permits the app to use security keys over NFC. `bundle` is the ID that Apple gave to the bundle identifier."""
+    path = f"bundleIds/{urllib.parse.quote(bundle, safe='')}/bundleIdCapabilities"
+    if any(item["attributes"]["capabilityType"] == "NFC_TAG_READING" for item in client.call("GET", path)["data"]):
+        print("NFC is on.")
+        return
+    client.call("POST", "bundleIdCapabilities", body={"data": {
+        "type": "bundleIdCapabilities",
+        "attributes": {"capabilityType": "NFC_TAG_READING"},
+        "relationships": {"bundleId": {"data": {"type": "bundleIds", "id": bundle}}},
+    }})
+    print("NFC was turned on.")
 
 
 def ensure_devices(client, wanted):
@@ -196,7 +211,7 @@ def main():
         check_identifiers(env)
         devices = device_ids(env["DEVICE_UDIDS"])
         client = Client(make_token(path, env["ASC_KEY_ID"], env["ASC_ISSUER_ID"]))
-        ensure_bundle_id(client, env["BUNDLE_ID"])
+        ensure_nfc(client, ensure_bundle_id(client, env["BUNDLE_ID"]))
         ensure_devices(client, devices)
     else:
         sys.exit(__doc__)

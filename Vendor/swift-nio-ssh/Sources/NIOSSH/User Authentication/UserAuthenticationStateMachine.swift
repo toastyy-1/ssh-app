@@ -516,8 +516,11 @@ extension UserAuthenticationStateMachine {
         delegate.nextAuthenticationType(availableMethods: methods, nextChallengePromise: promise)
 
         // The explicit capture list is here to force a copy of the buffer, rather than capturing self.
-        return promise.futureResult.flatMapThrowing { [sessionID = self.sessionID] request in
-            try request.map { try SSHMessage.UserAuthRequestMessage(request: $0, sessionID: sessionID) }
+        // TERN PATCH: `make` can wait for the signature of an external key.
+        return promise.futureResult.flatMap { [sessionID = self.sessionID, loop = self.loop] request in
+            guard let request else { return loop.makeSucceededFuture(nil) }
+            return SSHMessage.UserAuthRequestMessage.make(request: request, sessionID: sessionID, loop: loop)
+                .map { $0 }
         }
     }
 }

@@ -24,10 +24,16 @@
 	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NFCReaderUsageDescription</key>
+	<string>Tern uses NFC to sign in with your security key.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Tern uses Face ID to unlock your keys, passwords and servers.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Tern connects to SSH servers on your local network when you ask it to.</string>
+	<key>com.apple.developer.nfc.readersession.iso7816.select-identifiers</key>
+	<array>
+		<string>D27600012401</string>
+	</array>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>UILaunchScreen</key>

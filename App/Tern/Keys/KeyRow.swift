@@ -10,10 +10,10 @@ struct KeyRow: View {
         VStack(alignment: .leading, spacing: 3) {
             Text(verbatim: key.name)
             Label {
-                Text(verbatim: [key.kind.title, note].compactMap(\.self).joined(separator: " · "))
+                Text(verbatim: [key.title, note].compactMap(\.self).joined(separator: " · "))
             } icon: {
-                Image(systemName: key.kind.symbol)
-                    .foregroundStyle(key.kind == .secureEnclaveP256 ? Color.green : Color.secondary)
+                Image(systemName: key.symbol)
+                    .foregroundStyle(key.isInHardware ? Color.green : Color.secondary)
             }
             .labelIconToTitleSpacing(5)
             .font(.subheadline)

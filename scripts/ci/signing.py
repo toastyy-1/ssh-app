@@ -19,6 +19,10 @@ import plistlib
 import re
 import sys
 
+NFC = "com.apple.developer.nfc.readersession.formats"
+# For security keys on the USB port. Apple does not restrict this one, so no profile contains it.
+SMART_CARD = "com.apple.security.smartcard"
+
 MINIMUM_VALIDITY = datetime.timedelta(days=1)
 
 
@@ -67,21 +71,31 @@ def profile_problems(profile, bundle_id, time):
     return problems
 
 
+def allows_nfc(profile):
+    return "TAG" in profile.get("Entitlements", {}).get(NFC, [])
+
+
 def entitlements(profile, bundle_id):
     """Only what the app needs. Not everything that the profile permits."""
     prefix = profile["Entitlements"]["application-identifier"].partition(".")[0]
     identifier = f"{prefix}.{bundle_id}"
-    return {
+    result = {
         "application-identifier": identifier,
         "com.apple.developer.team-identifier": team_of(profile),
         "get-task-allow": is_development(profile),
         "keychain-access-groups": [identifier],
+        SMART_CARD: True,
     }
+    # iOS does not install an app that claims more than its profile permits.
+    if allows_nfc(profile):
+        result[NFC] = ["TAG"]
+    return result
 
 
 def export_files(team, bundle_id):
     """Entitlements for the temporary local signature, and the options for `xcodebuild -exportArchive`."""
-    seed = {"application-identifier": f"{team}.{bundle_id}", "com.apple.developer.team-identifier": team}
+    seed = {"application-identifier": f"{team}.{bundle_id}", "com.apple.developer.team-identifier": team,
+            SMART_CARD: True, NFC: ["TAG"]}
     options = {
         "method": "release-testing",  # the current name for "ad hoc"
         "destination": "export",
@@ -157,6 +171,11 @@ def check(folder, env):
     profile = app["profile"]
     if is_development(profile):
         print("::warning::This is a development build: a computer that you trust can debug it. Prefer an Ad Hoc profile.")
+    if NFC not in app["entitlements"]:
+        print("::warning::Security keys work only with a cable in this build, because the provisioning profile does not "
+              "permit NFC. See docs/RELEASE.md, 'Mode B'.")
+    if SMART_CARD not in app["entitlements"]:
+        print("::warning::Security keys do not work with a cable in this build: the smart card entitlement is missing.")
     remaining = (profile["ExpirationDate"] - now()).days
     print(f"The app is correct. {len(profile['ProvisionedDevices'])} device(s). The profile is valid for {remaining} days.")
     if remaining < 30:

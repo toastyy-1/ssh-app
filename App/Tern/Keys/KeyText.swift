@@ -15,6 +15,14 @@ nonisolated extension KeyRecord.Kind {
     var symbol: String { self == .secureEnclaveP256 ? "lock.shield.fill" : "key.horizontal.fill" }
 }
 
+nonisolated extension KeyRecord {
+    /// Nobody can copy the private key.
+    var isInHardware: Bool { kind == .secureEnclaveP256 || hardware != nil }
+    /// For example `YubiKey, Ed25519`.
+    var title: String { [hardware?.productName, kind.title].compactMap(\.self).joined(separator: ", ") }
+    var symbol: String { hardware == nil ? kind.symbol : "key.radiowaves.forward.fill" }
+}
+
 nonisolated enum KeyUse {
     static func hosts(using key: KeyRecord, in hosts: [Host]) -> [Host] {
         hosts.filter { $0.authentication == .key(key.id) }

@@ -36,10 +36,17 @@ struct KeyDetail: View {
             Section {
                 LabeledContent("Type", value: key.kind.title)
                 LabeledContent("Created", value: key.createdAt.formatted(date: .abbreviated, time: .omitted))
-                LabeledContent("Ask for Face ID", value: key.confirmsEachUse ? "Each Time" : "When Tern Unlocks")
+                if let hardware = key.hardware {
+                    LabeledContent("Security Key", value: hardware.productName)
+                    LabeledContent("Serial Number", value: hardware.serialNumber)
+                } else {
+                    LabeledContent("Ask for Face ID", value: key.confirmsEachUse ? "Each Time" : "When Tern Unlocks")
+                }
             } footer: {
                 if key.kind == .secureEnclaveP256 {
                     Text("The private key is in the Secure Enclave. Nobody can copy it, not even Tern.")
+                } else if key.hardware != nil {
+                    Text("The private key is on your security key. You need it, and its PIN, for each connection.")
                 }
             }
 
@@ -72,7 +79,10 @@ struct KeyDetail: View {
     }
 
     private var warning: String {
-        let start = "You cannot undo this. Tern has no copy of the private key."
+        let start =
+            key.hardware == nil
+            ? "You cannot undo this. Tern has no copy of the private key."
+            : "Your security key does not change, and you can add it again."
         switch hosts.count {
         case 0: return start
         case 1: return "\(start) “\(hosts[0].displayName)” uses this key and will ask for a password instead."
