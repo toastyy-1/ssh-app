@@ -74,8 +74,12 @@ import Testing
         let record = try await store.add(.generateEd25519(), name: "Work", confirmsEachUse: true)
         let prompts = phone.user.promptCount
         let (end, ender) = AsyncStream.makeStream(of: Void.self)
-        async let sheet: Void = vault.prompts.duringSystemSheet { for await _ in end {} }
-        await eventually("The sheet must start") { vault.prompts.isPrompting }
+        let (start, starter) = AsyncStream.makeStream(of: Void.self)
+        async let sheet: Void = vault.prompts.duringSystemSheet {
+            starter.finish()
+            for await _ in end {}
+        }
+        for await _ in start {}
         async let key = store.signingKey(for: record)
         try await Task.sleep(for: .milliseconds(50))
         #expect(phone.user.promptCount == prompts)
