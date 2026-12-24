@@ -41,11 +41,13 @@ jobs:
     permissions:
       contents: read
       pages: read
+      actions: read # the test results of this commit
     outputs:
       mode: ${{ steps.plan.outputs.mode }}
       version: ${{ steps.plan.outputs.version }}
       build: ${{ steps.plan.outputs.build }}
       empty_page: ${{ steps.plan.outputs.empty_page }}
+      tested: ${{ steps.plan.outputs.tested }}
       bundle_id: ${{ vars.BUNDLE_ID || 'io.github.toastyy1.tern' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -69,12 +71,21 @@ jobs:
           PAGES_BUILD_TYPE=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type 2>/dev/null || echo off)
           export PAGES_BUILD_TYPE
           git ls-remote --tags "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" > "$RUNNER_TEMP/tags.txt"
+          # Results of ci.yml for exactly this commit. Only `push` runs count: nobody outside can make one. If this
+          # request fails, the file is not complete, and the tests simply run again.
+          export CI_JOBS="$RUNNER_TEMP/jobs.txt"
+          for run in $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&event=push" \
+              --jq '.workflow_runs[].id' || true); do
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?per_page=100" \
+              --jq '.jobs[] | [.name, .conclusion] | @tsv' >> "$CI_JOBS" || true
+          done
           python3 scripts/ci/plan.py < "$RUNNER_TEMP/tags.txt"
 
   test:
     name: Test
     needs: plan
-    if: needs.plan.outputs.mode != 'none'
+    # The same code does not need the same tests twice.
+    if: needs.plan.outputs.mode != 'none' && needs.plan.outputs.tested != 'true'
     uses: ./.github/workflows/ci.yml
 
   build:
@@ -177,6 +188,10 @@ jobs:
   publish:
     name: Publish the release
     needs: [plan, test, sign]
+    if: >-
+      ${{ !cancelled() && needs.sign.result == 'success'
+        && (needs.test.result == 'success'
+          || (needs.test.result == 'skipped' && needs.plan.outputs.tested == 'true')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:

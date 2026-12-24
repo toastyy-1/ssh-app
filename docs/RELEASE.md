@@ -73,7 +73,7 @@ The UDID looks like `00008110-001122334455667F`. Do not use a website that promi
 
 ## 3. Set up GitHub
 
-1. **Pages:** Settings > Pages > Source: **GitHub Actions**.
+1. **Pages:** Settings > Pages > Source: **GitHub Actions**. Then open Settings > Environments > **github-pages** and add `main` under *Deployment branches and tags*, if it is not there. Without this, the last step stops with "Branch main is not allowed to deploy".
 2. **Environment:** Settings > Environments > New environment, with the name `release`.
    - Under *Deployment branches and tags*, select *Selected branches and tags* and add `main`. Other branches and pull requests then cannot read the secrets.
    - If the environment exists already, check this setting. GitHub makes an environment without protection when a workflow uses the name first.
@@ -89,6 +89,8 @@ gh secret set ASC_KEY_P8 --env release --repo toastyy-1/ssh-app < AuthKey_XXXXXX
 ## 4. Make a release
 
 Actions > **Release** > **Run workflow** on `main`. Each push to `main` that changes more than documentation also starts it.
+
+If the CI run of the same commit already passed on another branch, the release does not repeat the tests.
 
 The run builds the app, signs it, checks the signature, and publishes a [GitHub release](https://github.com/toastyy-1/ssh-app/releases) and the install page. If secrets are missing, the run stays green, builds nothing, and its summary says which secrets are missing.
 

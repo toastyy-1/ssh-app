@@ -48,6 +48,23 @@ def release_tags(text):
     return sorted({(int(build), tag) for tag, build in found})
 
 
+# The jobs of ci.yml that must pass before a release. "App (all tests, ...)" is not here, because it needs a type of Mac
+# that GitHub often does not have.
+REQUIRED_JOBS = {
+    "Release scripts", "TernKit (Linux, real OpenSSH)", "TernKit (macOS)", "Build for a real iPhone",
+    "App (unit tests, macos-26-intel)",
+}
+
+
+def is_tested(jobs_text):
+    """True if each required job passed for this commit. The text has one line for each job: name, tab, conclusion."""
+    results = {}
+    for line in jobs_text.splitlines():
+        name, _, conclusion = line.partition("\t")
+        results.setdefault(name, set()).add(conclusion)
+    return all("success" in results.get(name, ()) for name in REQUIRED_JOBS)
+
+
 def unconfigured_summary(missing, docs_url):
     lines = ["## No app was built: signing is not set up yet", ""]
     if any(len(missing[mode]) < len(MODES[mode]) for mode in MODES):
@@ -85,7 +102,10 @@ def main():
 
     # Do not replace the page of a real release with the empty page.
     empty_page = mode == "none" and has_pages and not tags
-    outputs = {"mode": mode, "version": version, "build": build, "empty_page": str(empty_page).lower()}
+    jobs = pathlib.Path(env["CI_JOBS"])
+    tested = jobs.exists() and is_tested(jobs.read_text())
+    outputs = {"mode": mode, "version": version, "build": build, "empty_page": str(empty_page).lower(),
+               "tested": str(tested).lower()}
     with open(env["GITHUB_OUTPUT"], "a") as file:
         file.writelines(f"{key}={value}\n" for key, value in outputs.items())
     with open(env["GITHUB_STEP_SUMMARY"], "a") as file:

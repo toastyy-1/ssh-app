@@ -87,12 +87,37 @@ class PlanTests(unittest.TestCase):
         text = "a\trefs/tags/v0.9.0-1001\nb\trefs/tags/v0.10.0-201\nc\trefs/tags/v0.10.0-201^{}\nd\trefs/tags/other-9\n"
         self.assertEqual(plan.release_tags(text), [(201, "v0.10.0-201"), (1001, "v0.9.0-1001")])
 
-    def run_main(self, tags="", **env):
+    PASSED = "".join(f"{name}\tsuccess\n" for name in sorted(plan.REQUIRED_JOBS))
+
+    def test_tested_needs_every_required_job(self):
+        self.assertTrue(plan.is_tested(self.PASSED))
+        # The job that often gets no machine does not matter.
+        self.assertTrue(plan.is_tested(self.PASSED + "App (all tests, macos-26)\tcancelled\n"))
+        self.assertFalse(plan.is_tested(""))
+        for name in plan.REQUIRED_JOBS:
+            for result in ("failure", "cancelled", "skipped", ""):
+                self.assertFalse(plan.is_tested(self.PASSED.replace(f"{name}\tsuccess", f"{name}\t{result}")), name)
+            self.assertFalse(plan.is_tested(self.PASSED.replace(f"{name}\tsuccess\n", "")), name)
+        # A job that failed and then passed for the same commit counts as passed.
+        self.assertTrue(plan.is_tested(self.PASSED.replace("success", "failure") + self.PASSED))
+
+    def test_required_jobs_exist_in_ci(self):
+        text = (make_site.ROOT / ".github/workflows/ci.yml").read_text()
+        names = set(re.findall(r"(?m)^    name: (.+)$", text))
+        names.remove("App (${{ matrix.tests }}, ${{ matrix.runner }})")
+        for runner, tests in re.findall(r'"runner":"([^"]+)","tests":"([^"]+)"', text):
+            names.add(f"App ({tests}, {runner})")
+        self.assertLessEqual(plan.REQUIRED_JOBS, names)
+
+    def run_main(self, tags="", jobs="", **env):
         """Runs plan.py as the workflow does. Returns the exit code, the output values and the summary."""
         with tempfile.TemporaryDirectory() as folder:
             output, summary = pathlib.Path(folder, "output"), pathlib.Path(folder, "summary")
             base = {"GITHUB_RUN_NUMBER": "7", "GITHUB_RUN_ATTEMPT": "1", "GITHUB_SERVER_URL": "https://github.com",
-                    "GITHUB_REPOSITORY": "a/b", "GITHUB_OUTPUT": str(output), "GITHUB_STEP_SUMMARY": str(summary)}
+                    "GITHUB_REPOSITORY": "a/b", "GITHUB_OUTPUT": str(output), "GITHUB_STEP_SUMMARY": str(summary),
+                    "CI_JOBS": str(pathlib.Path(folder, "jobs"))}
+            if jobs:
+                pathlib.Path(folder, "jobs").write_text(jobs)
             result = subprocess.run([sys.executable, str(make_site.ROOT / "scripts/ci/plan.py")], input=tags, text=True,
                                     env={**base, **env}, cwd=make_site.ROOT, capture_output=True)
             read = [path.read_text() if path.exists() else "" for path in (output, summary)]
@@ -100,6 +125,8 @@ class PlanTests(unittest.TestCase):
 
     def test_complete_run(self):
         ready = {f"HAS_{name}": "true" for name in plan.MODES["api-key"]}
+        self.assertEqual(self.run_main(PAGES_BUILD_TYPE="workflow", **ready)[1]["tested"], "false")
+        self.assertEqual(self.run_main(jobs=self.PASSED, PAGES_BUILD_TYPE="workflow", **ready)[1]["tested"], "true")
         code, output, summary = self.run_main(PAGES_BUILD_TYPE="off")
         self.assertEqual((code, output["mode"], output["empty_page"]), (0, "none", "false"))
         self.assertIn("GitHub Pages is off", summary)
