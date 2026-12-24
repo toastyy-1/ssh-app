@@ -432,12 +432,42 @@ extension ConnectionHandler: NIOSSHClientUserAuthenticationDelegate {
             }
             self.openCredential = credential.method
             switch credential {
-            // NIOSSH signs here, on the event loop. A key in the Secure Enclave needs some milliseconds.
-            case .key(let key): promise.succeed(self.offer(.privateKey(.init(privateKey: key.nioKey))))
+            case .key(let key): promise.succeed(self.offer(self.offer(of: key)))
             case .password(let password): promise.succeed(self.offer(.password(.init(password: password))))
             case .keyboardInteractive: promise.succeed(self.offer(.keyboardInteractive))
             }
         }
+    }
+
+    private func offer(of key: SigningKey) -> NIOSSHUserAuthenticationOffer.Offer {
+        switch key.storage {
+        case .local(let key):
+            // NIOSSH signs on the event loop. A key in the Secure Enclave needs some milliseconds.
+            return .privateKey(.init(privateKey: key))
+        case .external(let publicKey, let sign):
+            let bound = NIOLoopBound(self, eventLoop: loop)
+            return .externalKey(
+                .init(publicKey: publicKey) { message, promise in
+                    bound.value.askForSignature(of: message, sign: sign, promise: promise)
+                })
+        }
+    }
+
+    /// The user must connect the device and enter a PIN, so this is a question like the others.
+    private func askForSignature(
+        of message: [UInt8], sign: @escaping @Sendable ([UInt8]) async throws -> [UInt8],
+        promise: EventLoopPromise<[UInt8]>
+    ) {
+        ask(
+            { _ -> Result<[UInt8], SSHError> in
+                do {
+                    return .success(try await sign(message))
+                } catch {
+                    return .failure(error as? SSHError ?? .protocolError("The key could not create a signature."))
+                }
+            },
+            abandon: { promise.fail($0) }
+        ) { promise.completeWith($0.mapError { $0 as any Error }) }
     }
 
     private func offer(_ offer: NIOSSHUserAuthenticationOffer.Offer) -> NIOSSHUserAuthenticationOffer {

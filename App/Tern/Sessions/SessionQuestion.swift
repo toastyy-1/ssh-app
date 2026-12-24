@@ -10,12 +10,14 @@ struct SessionQuestion: Identifiable {
         case hostKeyChanged(PresentedHostKey, trusted: [KnownHost])
         case password(isRetry: Bool)
         case challenge(SSHChallenge)
+        case hardwareKey(HardwareKeyRequest)
     }
 
     nonisolated enum Answer: Equatable, Sendable {
         case trust
         case password(String, save: Bool)
         case responses([String])
+        case signature([UInt8])
     }
 
     let id: UUID

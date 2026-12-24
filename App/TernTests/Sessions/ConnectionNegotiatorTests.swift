@@ -1,5 +1,6 @@
 import Foundation
 import TernCore
+import TernKeys
 import TernSSH
 import Testing
 
@@ -12,7 +13,9 @@ struct ConnectionNegotiatorTests {
     private let questions = QuestionQueue(pause: .zero)
 
     private func negotiator(_ host: Host) -> ConnectionNegotiator {
-        ConnectionNegotiator(host: host, owner: UUID(), vault: vault, credentials: secrets, questions: questions)
+        ConnectionNegotiator(
+            host: host, owner: UUID(), vault: vault, credentials: secrets, hardwareKeys: FakeHardwareKeys(),
+            questions: questions)
     }
 
     private func known(_ key: PresentedHostKey, at host: Host) -> KnownHost {
@@ -86,6 +89,60 @@ struct ConnectionNegotiatorTests {
         let negotiator = negotiator(.sample(authentication: .key(UUID())))
         #expect(await negotiator.nextCredential(available: [.publicKey], rejected: 0) == nil)
         #expect(negotiator.stopReason == .keyMissing)
+    }
+
+    /// Asks a negotiator for the credential of a server that uses a security key.
+    private func signer(
+        _ negotiator: ConnectionNegotiator
+    ) async -> (@Sendable ([UInt8]) async throws -> [UInt8])? {
+        guard case .key(let key)? = await negotiator.nextCredential(available: [.publicKey], rejected: 0),
+            case .external(_, let sign) = key.storage
+        else { return nil }
+        return sign
+    }
+
+    private func hardwareRecord(publicKey: String = SoftwareKey.generateEd25519().publicKeyLine) -> KeyRecord {
+        KeyRecord(
+            name: "YubiKey", kind: .ed25519, publicKey: publicKey, fingerprint: "SHA256:a", confirmsEachUse: false,
+            hardware: HardwareKey(manufacturer: 6, serialNumber: "12345678"))
+    }
+
+    @Test func securityKeySignsWhenTheServerAsks() async throws {
+        // The Keychain has nothing for this key.
+        secrets.keyWorks = false
+        let record = hardwareRecord()
+        vault.stored.keys = [record]
+        let sign = try #require(await signer(negotiator(.sample(authentication: .key(record.id)))))
+        #expect(questions.current == nil)
+        async let signature = sign([1, 2, 3])
+        await eventually("The sheet must appear") { questions.current != nil }
+        guard case .hardwareKey(let request)? = questions.current?.kind else {
+            Issue.record("Expected the question for the security key")
+            return
+        }
+        #expect(request.key == record)
+        #expect(request.message == [1, 2, 3])
+        await answer(.signature([9]))
+        #expect(try await signature == [9])
+    }
+
+    @Test func cancelledSecurityKeyStopsTheConnection() async throws {
+        let record = hardwareRecord()
+        vault.stored.keys = [record]
+        let negotiator = negotiator(.sample(authentication: .key(record.id)))
+        let sign = try #require(await signer(negotiator))
+        let signature = Task { try await sign([1]) }
+        await answer(nil)
+        await #expect(throws: SSHError.cancelled) { try await signature.value }
+        #expect(negotiator.stopReason == .failed(.cancelled))
+    }
+
+    @Test func damagedSecurityKeyStopsWithAReason() async {
+        let record = hardwareRecord(publicKey: "ssh-ed25519 AAAA")
+        vault.stored.keys = [record]
+        let negotiator = negotiator(.sample(authentication: .key(record.id)))
+        #expect(await negotiator.nextCredential(available: [.publicKey], rejected: 0) == nil)
+        #expect(negotiator.stopReason == .keyUnavailable)
     }
 
     @Test func savesAPasswordOnlyAfterSuccess() async {

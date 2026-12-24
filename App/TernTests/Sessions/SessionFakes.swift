@@ -56,6 +56,26 @@ final class FakeSecrets: SignInSecrets {
     func savePassword(_ password: String, for host: Host.ID) throws { passwords[host] = password }
 }
 
+/// A security key that signs with a software key.
+final class FakeHardwareKeys: HardwareKeyReading {
+    var canUseNFC = true
+    var found: FoundHardwareKey?
+    var results: [Result<[UInt8], any Error>] = []
+    private(set) var pins: [String?] = []
+
+    func readKey(over connection: CardConnection) async throws -> FoundHardwareKey {
+        guard let found else { throw HardwareKeyError.nothingConnected }
+        return found
+    }
+
+    func sign(
+        _ message: [UInt8], with key: KeyRecord, pin: String?, over connection: CardConnection
+    ) async throws -> [UInt8] {
+        pins.append(pin)
+        return try results.removeFirst().get()
+    }
+}
+
 /// Gives the prepared results in order. After the last one, each attempt fails with `timedOut`.
 nonisolated final class FakeOpener: ConnectionOpening {
     private let results: Mutex<[Result<FakeConnection, SSHError>]>

@@ -62,7 +62,7 @@ Listed in `Vendor/swift-nio-ssh/TERN-PATCHES.md`. In short: hybrid post-quantum 
 | Key exchange | `mlkem768x25519-sha256`, `curve25519-sha256`, ECDH P-384, P-256, P-521 |
 | Host key | Ed25519, ECDSA P-384, P-256, P-521 |
 | Cipher | AES-256-GCM, AES-128-GCM |
-| User key | Secure Enclave P-256, Ed25519, ECDSA P-256, P-384, P-521 |
+| User key | Secure Enclave P-256, Ed25519, ECDSA P-256, P-384, P-521. The last four also on an OpenPGP card |
 
 There is no SHA-1, CBC, 3DES, RC4, DSA or DH group 1. AES-GCM is not affected by the Terrapin attack. A very old server cannot connect, and the app says why.
 
@@ -75,6 +75,7 @@ App/
     App/                  entry point, root view, dependency container
     Design/               colours, type, shared components, haptics
     Security/             keychain, Secure Enclave, vault store, app lock, privacy cover
+    HardwareKeys/         USB and NFC connection to security keys
     Hosts/  Keys/  Snippets/  Files/  Settings/
     Sessions/             session model, session manager, reconnect, tmux
     Terminal/             SwiftTerm bridge, key bar, gestures, themes
@@ -83,6 +84,7 @@ App/
 Packages/TernKit/
   Sources/TernCore        models, validation, text cleaning, version compare. No I/O.
   Sources/TernKeys        OpenSSH key files, fingerprints, key generation
+  Sources/TernCard        OpenPGP application of security keys, without the USB or NFC part
   Sources/CBcryptPBKDF    OpenBSD bcrypt_pbkdf (C, unchanged), for encrypted key files
   Sources/TernSSH         connection, authentication, shell, exec
   Sources/TernSFTP        SFTP version 3 client
@@ -91,7 +93,7 @@ scripts/ci/               release scripts
 site/                     install page
 ```
 
-Dependency direction: `App -> TernSFTP, TernSSH, TernKeys -> TernCore`. `TernCore` imports only Foundation.
+Dependency direction: `App -> TernCard, TernSFTP, TernSSH, TernKeys -> TernCore`. `TernCore` imports only Foundation.
 
 ### Data flow of one session
 
@@ -110,6 +112,8 @@ Full text: `docs/SECURITY.md`.
 
 - **Keys:** the default new key is P-256 in the Secure Enclave. The private key cannot leave the chip, not even to the app. Each use can require Face ID.
 - **Imported keys and passwords:** Keychain, `WhenPasscodeSetThisDeviceOnly`, with user-presence access control.
+- **Security keys:** Tern uses the authentication key of the OpenPGP application on a YubiKey, a Ledger or another card. It works over USB-C (CryptoTokenKit) and NFC (CoreNFC). Tern never writes to the device, and it checks that the device has the correct key before it sends the PIN.
+- **Ledger has no wireless connection here.** Ledger builds its OpenPGP app without Bluetooth (`ENABLE_BLUETOOTH` is off for all models), so the app is only a USB smart card. Tern cannot change this.
 - **Vault:** hosts, snippets, known hosts and key names are one AES-256-GCM file. Its key is in the Keychain behind Face ID or the passcode. App lock is thus cryptographic. It is not only a screen on top of readable data.
 - **Host keys:** the first connection shows the SHA-256 fingerprint and asks. A changed key blocks the connection. The user must go to the known-hosts screen and remove the old key on purpose.
 - **Terminal:** OSC 52 clipboard reads are always blocked and writes are off by default. A paste with more than one line or with control characters asks first. Titles from the server are cleaned.
@@ -173,6 +177,7 @@ push to main ─> release.yml
 | NIOSSH patch | All upstream tests; malformed key exchange data; real OpenSSH with only `mlkem768x25519-sha256` enabled |
 | SSH engine | Real `sshd`: each key type, password, keyboard-interactive, wrong password, changed host key, resize, large output, slow reader, server stop |
 | SFTP | Real `sftp-server`: list, large upload and download, rename, delete, odd names, permission errors; malformed packets |
+| Security keys | A simulated card: each key type, wrong and blocked PIN, wrong device, damaged answers. Real `sshd` with an external signer. USB and NFC need a real iPhone. |
 | Keys | Files made by `ssh-keygen`, encrypted and not; damaged files |
 | App | Vault round trip, tampered vault, lock timing, snippet expansion, tmux quoting, update compare |
 | UI | Main screens in light and dark mode, with screenshots for review |

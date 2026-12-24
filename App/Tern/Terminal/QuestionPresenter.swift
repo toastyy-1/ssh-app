@@ -96,7 +96,7 @@ final class QuestionPresenter: NSObject, UIAdaptivePresentationControllerDelegat
 extension SessionQuestion {
     fileprivate var needsFullHeight: Bool {
         switch kind {
-        case .trustNewHost, .hostKeyChanged: true
+        case .trustNewHost, .hostKeyChanged, .hardwareKey: true
         case .password, .challenge: false
         }
     }

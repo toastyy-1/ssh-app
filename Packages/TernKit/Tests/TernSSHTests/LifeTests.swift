@@ -129,14 +129,14 @@ struct ConnectionLifeTests {
         try await withServer { server in
             let slow = TestDelegate(
                 trust: { _ in
-                    try? await Task.sleep(for: .seconds(2))
+                    try? await Task.sleep(for: .seconds(4))
                     return true
                 },
                 credential: { _ in
-                    try? await Task.sleep(for: .seconds(2))
+                    try? await Task.sleep(for: .seconds(4))
                     return .key(TestKeys.ed25519.key)
                 })
-            let connection = try await server.connect(slow) { $0.connectTimeout = .seconds(1) }
+            let connection = try await server.connect(slow) { $0.connectTimeout = .seconds(3) }
             await connection.close()
         }
     }

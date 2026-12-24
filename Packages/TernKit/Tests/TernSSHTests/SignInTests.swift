@@ -1,5 +1,6 @@
 import Foundation
 import TernCore
+import TernKeys
 import Testing
 
 @testable import TernSSH
@@ -17,6 +18,58 @@ struct SignInTests {
             #expect(await connection.waitUntilClosed() == nil)
             // The delegate hears the real methods of the server, not a guess.
             #expect(delegate.events.last == .credential(available: [.publicKey], rejected: 0))
+        }
+    }
+
+    @Test(arguments: TestKeys.all)
+    func keyOnAnotherDevice(_ key: TestKey) async throws {
+        try await withServer(authorizedKeys: [key.line]) { server in
+            let external = try #require(
+                SigningKey(publicKeyLine: key.line) { message in
+                    try await Task.sleep(for: .milliseconds(200))
+                    return try key.rawSignature(of: message)
+                })
+            // The time in which the user looks for the device does not count as a time without an answer.
+            let connection = try await server.connect(TestDelegate(credentials: [.key(external)]))
+            let result = try await connection.run("echo hello", outputLimit: 100, timeout: .seconds(10))
+            #expect(result.standardOutput == Array("hello\n".utf8))
+            await connection.close()
+        }
+    }
+
+    @Test func deviceDoesNotSign() async throws {
+        try await withServer { server in
+            func error(_ sign: @escaping @Sendable ([UInt8]) async throws -> [UInt8]) async throws -> SSHError? {
+                let key = try #require(SigningKey(publicKeyLine: TestKeys.ed25519.line, sign: sign))
+                return await sshError { try await server.connect(TestDelegate(credentials: [.key(key)])) }
+            }
+            struct Other: Error {}
+            #expect(try await error { _ in throw SSHError.cancelled } == .cancelled)
+            #expect(try await error { _ in throw Other() } == .protocolError("The key could not create a signature."))
+            // A wrong signature must not reach the server.
+            guard case .protocolError? = try await error({ _ in Array(repeating: 1, count: 64) }) else {
+                Issue.record("The engine accepted a wrong signature")
+                return
+            }
+            #expect(!server.log.contains("Failed publickey"))
+        }
+    }
+
+    @Test func endOfTheConnectionStopsTheDevice() async throws {
+        try await withServer { server in
+            let stopped = Counter()
+            let started = Counter()
+            let key = try #require(
+                SigningKey(publicKeyLine: TestKeys.ed25519.line) { _ in
+                    started.next()
+                    do { try await Task.sleep(for: .seconds(60)) } catch { stopped.next() }
+                    throw SSHError.cancelled
+                })
+            let attempt = Task { await sshError { try await server.connect(TestDelegate(credentials: [.key(key)])) } }
+            await expectEventually { started.value == 1 }
+            try server.signalSessions(SIGKILL)
+            #expect(await attempt.value == .closedByServer)
+            await expectEventually { stopped.value == 1 }
         }
     }
 

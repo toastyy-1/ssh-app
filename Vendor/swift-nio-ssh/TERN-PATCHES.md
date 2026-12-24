@@ -14,6 +14,7 @@ Only `Sources/NIOSSH`, `Tests/NIOSSHTests`, `Package.swift` and `LICENSE.txt` ar
 9. **Empty channel data:** dropped. It costs no window, so a server could fill the memory with it.
 10. **`NIOSSHDisconnectEvent`:** tells the client that the server sent `SSH_MSG_DISCONNECT`, and that the network did not just fail.
 11. **EOF after the EOF of the peer:** permitted. Upstream has two states exchanged in `sendChannelEOF`, so the channel closed with an error and the exit status was lost.
+12. **External keys:** `NIOSSHUserAuthenticationOffer.Offer.externalKey`. Something outside the library makes the signature, for example a smart card, and can take a long time for it. The library checks the signature before it sends it.
 
 `Tests/NIOSSHTests/TernPatchTests.swift` tests these changes.
 

@@ -60,7 +60,7 @@ public struct SoftwareKey: Sendable {
     }
 
     /// `algorithm base64`, without a comment.
-    public var publicKeyLine: String { "\(names.algorithm) \(publicKeyBlob.base64EncodedString())" }
+    public var publicKeyLine: String { PublicKeyText.line(ofBlob: publicKeyBlob, kind: kind) }
 
     /// `SHA256:...`, as OpenSSH shows it.
     public var fingerprint: String { PublicKeyText.fingerprint(ofBlob: publicKeyBlob) }
@@ -111,16 +111,6 @@ public struct SoftwareKey: Sendable {
 // MARK: - Public key format
 
 extension SoftwareKey {
-    /// The names in the SSH public key format (RFC 5656 and RFC 8709).
-    var names: (algorithm: String, curve: String?) {
-        switch material {
-        case .ed25519: ("ssh-ed25519", nil)
-        case .p256: ("ecdsa-sha2-nistp256", "nistp256")
-        case .p384: ("ecdsa-sha2-nistp384", "nistp384")
-        case .p521: ("ecdsa-sha2-nistp521", "nistp521")
-        }
-    }
-
     /// The public key bytes: 32 bytes for Ed25519, the uncompressed point for ECDSA.
     var publicPoint: Data {
         switch material {
@@ -131,17 +121,7 @@ extension SoftwareKey {
         }
     }
 
-    var publicKeyBlob: Data {
-        var blob = Data()
-        func append(_ field: some Collection<UInt8>) {
-            withUnsafeBytes(of: UInt32(field.count).bigEndian) { blob.append(contentsOf: $0) }
-            blob.append(contentsOf: field)
-        }
-        append(names.algorithm.utf8)
-        if let curve = names.curve { append(curve.utf8) }
-        append(publicPoint)
-        return blob
-    }
+    var publicKeyBlob: Data { PublicKeyText.blob(kind: kind, point: publicPoint) }
 }
 
 extension SoftwareKey.Material {

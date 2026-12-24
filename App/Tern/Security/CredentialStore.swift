@@ -39,6 +39,24 @@ final class CredentialStore {
         )
     }
 
+    /// Adds a key that is on a security key. There is no secret to store.
+    func add(_ key: FoundHardwareKey, name: String) throws -> KeyRecord {
+        _ = try unlockedContext()
+        guard !vault.contents.keys.contains(where: { $0.publicKey == key.publicKey }) else {
+            throw MessageError("This key is already in Tern.")
+        }
+        guard let fingerprint = PublicKeyText.fingerprint(of: key.publicKey) else { throw VaultError.keyDamaged }
+        let record = KeyRecord(
+            name: name, kind: key.kind, publicKey: key.publicKey, fingerprint: fingerprint, confirmsEachUse: false,
+            hardware: key.hardware)
+        do {
+            try vault.update { $0.keys.append(record) }
+        } catch {
+            throw VaultError.saveFailed
+        }
+        return record
+    }
+
     func delete(_ record: KeyRecord) throws {
         // First the vault, then the secret. If the second step fails, the secret is an orphan and the next delete
         // removes it. In the other order the user would see a key that does not work.

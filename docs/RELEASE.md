@@ -34,7 +34,7 @@ The key must be a **team key** with the role **Admin**. Apple permits signing in
 
 The issuer ID and the team ID are not in the key file. If you cannot log in, ask the account owner for these two values. They are not secret.
 
-The pipeline registers the app identifier and the iPhones in the account. Apple keeps the certificate, so there is no certificate file that you can lose.
+The pipeline registers the app identifier and the iPhones in the account, and turns on *NFC Tag Reading* for the app. Apple keeps the certificate, so there is no certificate file that you can lose.
 
 ### Mode B
 
@@ -46,9 +46,11 @@ The pipeline registers the app identifier and the iPhones in the account. Apple 
 
 Make the profile at developer.apple.com > Account > Certificates, Identifiers & Profiles:
 
-1. **Identifiers:** add an App ID with the bundle identifier `io.github.toastyy1.tern`. Tern needs no capabilities.
+1. **Identifiers:** add an App ID with the bundle identifier `io.github.toastyy1.tern`. Turn on the capability **NFC Tag Reading**. Without it, the app works, but security keys work only with a cable.
 2. **Devices:** add the UDID of your iPhone.
 3. **Profiles:** add a profile of the type *Ad Hoc*. Select the App ID, the certificate and the iPhone. Download the file.
+
+If you change the capabilities of the App ID later, the old profile becomes invalid. Edit it, save it, download it again and replace `PROVISIONING_PROFILE_BASE64`.
 
 To convert a file to base64 and copy it:
 

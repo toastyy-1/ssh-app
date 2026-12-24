@@ -10,7 +10,7 @@ let package = Package(
     name: "TernKit",
     platforms: [.iOS(.v26), .macOS(.v26)],
     products: [
-        .library(name: "TernKit", targets: ["TernCore", "TernKeys", "TernSSH", "TernSFTP", "TernTerm"])
+        .library(name: "TernKit", targets: ["TernCore", "TernKeys", "TernSSH", "TernSFTP", "TernTerm", "TernCard"])
     ],
     dependencies: [
         .package(path: "../../Vendor/swift-nio-ssh"),
@@ -44,6 +44,12 @@ let package = Package(
             ],
             swiftSettings: strict
         ),
+        // OpenPGP smart cards: YubiKey, Ledger. The app brings the connection to the card.
+        .target(
+            name: "TernCard",
+            dependencies: ["TernCore", "TernKeys", .product(name: "Crypto", package: "swift-crypto")],
+            swiftSettings: strict
+        ),
         .target(name: "TernSFTP", dependencies: ["TernCore"], swiftSettings: strict),
         // Re-exports SwiftTerm, so that the app has one package to link and one place that pins the version.
         .target(name: "TernTerm", dependencies: [.product(name: "SwiftTerm", package: "SwiftTerm")]),
@@ -53,6 +59,11 @@ let package = Package(
         .testTarget(
             name: "TernSSHTests",
             dependencies: ["TernSSH", "TernKeys", "TernSFTP"],
+            swiftSettings: strict
+        ),
+        .testTarget(
+            name: "TernCardTests",
+            dependencies: ["TernCard", "TernCore", "TernKeys", .product(name: "Crypto", package: "swift-crypto")],
             swiftSettings: strict
         ),
         .testTarget(name: "TernSFTPTests", dependencies: ["TernSFTP"], swiftSettings: strict),

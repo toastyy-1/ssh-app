@@ -5,6 +5,7 @@ final class AppModel {
     let preferences: Preferences
     let vault: Vault
     let credentials: CredentialStore
+    let hardwareKeys: HardwareKeyReader
     let lock: AppLock
     let sessions: SessionManager
     let updates: UpdateChecker
@@ -19,8 +20,10 @@ final class AppModel {
         #endif
         vault = Vault()
         credentials = CredentialStore(vault: vault)
+        hardwareKeys = HardwareKeyReader(prompts: vault.prompts)
         lock = AppLock(vault: vault, preferences: preferences)
-        sessions = SessionManager(vault: vault, credentials: credentials, preferences: preferences)
+        sessions = SessionManager(
+            vault: vault, credentials: credentials, hardwareKeys: hardwareKeys, preferences: preferences)
         updates = UpdateChecker(preferences: preferences)
     }
 

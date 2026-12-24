@@ -50,6 +50,45 @@ import Testing
         await #expect(throws: VaultError.keyNotFound) { try await store.signingKey(for: record) }
     }
 
+    @Test func hardwareKeyHasNoSecret() async throws {
+        let (vault, store) = try await unlocked()
+        let found = FoundHardwareKey(
+            hardware: HardwareKey(manufacturer: 6, serialNumber: "12345678"), kind: .ed25519,
+            publicKey: SoftwareKey.generateEd25519().publicKeyLine)
+        let record = try store.add(found, name: "YubiKey")
+        #expect(vault.contents.keys == [record])
+        #expect(record.hardware == found.hardware)
+        #expect(record.fingerprint.hasPrefix("SHA256:"))
+        #expect(try phone.secrets.accounts(of: .softwareKey).isEmpty)
+        #expect(throws: MessageError.self) { try store.add(found, name: "Again") }
+        await #expect(throws: VaultError.keyNotFound) { try await store.signingKey(for: record) }
+        try store.delete(record)
+        #expect(vault.contents.keys.isEmpty)
+        vault.lock()
+        #expect(throws: VaultError.locked) { try store.add(found, name: "YubiKey") }
+    }
+
+    /// iOS cannot show Face ID above the NFC sheet.
+    @Test func faceIDWaitsForASystemSheet() async throws {
+        let (vault, store) = try await unlocked()
+        let record = try await store.add(.generateEd25519(), name: "Work", confirmsEachUse: true)
+        let prompts = phone.user.promptCount
+        let (end, ender) = AsyncStream.makeStream(of: Void.self)
+        let (start, starter) = AsyncStream.makeStream(of: Void.self)
+        async let sheet: Void = vault.prompts.duringSystemSheet {
+            starter.finish()
+            for await _ in end {}
+        }
+        for await _ in start {}
+        async let key = store.signingKey(for: record)
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(phone.user.promptCount == prompts)
+        ender.finish()
+        try await sheet
+        _ = try await key
+        #expect(phone.user.promptCount == prompts + 1)
+    }
+
     @Test func confirmedKeyAsksEachTimeWithItsOwnContext() async throws {
         let (vault, store) = try await unlocked()
         let record = try await store.add(.generateEd25519(), name: "Work", confirmsEachUse: true)

@@ -116,7 +116,7 @@ enum OpenSSHKeyFile {
         let comment = UntrustedText.singleLine(String(decoding: commentBytes, as: UTF8.self))
         let key = SoftwareKey(material: material, comment: comment)
         // The file holds the public key two or three times. All must belong to the private key.
-        guard key.names == (algorithm, curve), innerPoint.elementsEqual(key.publicPoint),
+        guard PublicKeyText.names(of: key.kind) == (algorithm, curve), innerPoint.elementsEqual(key.publicPoint),
             publicBlob.elementsEqual(key.publicKeyBlob)
         else { throw .damaged }
         return key

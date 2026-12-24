@@ -27,6 +27,9 @@
 - Swift cannot guarantee that it erases a `String` or `Data` from memory. We keep secrets for a short time and in few places, and Secure Enclave keys never enter memory.
 - If you choose a lock delay, iOS can suspend the app before the delay is over. The vault key then stays in the suspended app until the app runs again. With "immediately", the default, this does not happen.
 - The privacy cover does not appear while a Face ID dialog of the app is open.
+- The same is true while the NFC sheet for a security key is open.
+- A PIN that you type in Tern for a security key is in memory until the sheet closes. Tern never stores it. A device with its own screen, such as a Ledger, asks for the PIN itself, and Tern never sees it.
+- If you lose a security key, you lose its private key. Install a second key on your servers.
 - Metadata such as the server address and the traffic volume is visible to the network.
 - If you lose the phone, the data is lost. This is the price of "no cloud". Keep a second way to enter your servers.
 
@@ -37,6 +40,7 @@
 | Secure Enclave key handle | Keychain | Useless without this device's Secure Enclave. Access control: `privateKeyUsage` + `userPresence` |
 | Imported private keys, passwords | Keychain | `WhenPasscodeSetThisDeviceOnly` + `userPresence` |
 | Vault key (256 bit) | Keychain | `WhenPasscodeSetThisDeviceOnly` + `userPresence` |
+| Keys on a security key (YubiKey, Ledger, OpenPGP card) | On that device | The device needs its PIN, and possibly a touch. Tern stores only the public key, the manufacturer and the serial number, in the vault. |
 | Hosts, snippets, known hosts, key names | `Application Support/vault.tern` | AES-256-GCM with the format version as authenticated data, Data Protection `complete`, excluded from backup |
 | Theme, text size, lock time, time of the last update check | `Application Support/settings.plist` | Not sensitive, excluded from backup. This is not `UserDefaults`, because iOS puts that into the iCloud backup. |
 | Downloaded files | `Application Support/Downloads` | Behind the app lock, Data Protection `complete`, excluded from backup. Not visible in the Files app. The share sheet copies a file to another app if the user wants that. |

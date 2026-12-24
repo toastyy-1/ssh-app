@@ -2,7 +2,7 @@ import Foundation
 import LocalAuthentication
 import Security
 
-/// All Face ID and passcode dialogs of the app go through this object.
+/// All Face ID and passcode dialogs of the app go through this object, and the NFC sheet too.
 ///
 /// - iOS shows only one dialog at a time. If three sessions reconnect together, the second dialog would cancel the
 ///   first one. So the dialogs wait in a line.
@@ -52,6 +52,16 @@ final class PromptCoordinator {
         context.localizedReason = reason
         try await authenticator.authorizeSigning(context, control: control, reason: reason)
         guard started == generation else { throw .cancelled }
+    }
+
+    /// Runs `work`, which shows another sheet of iOS, for example the one for NFC. Face ID waits until it ends.
+    func duringSystemSheet<Result>(_ work: () async throws -> Result) async throws -> Result {
+        let started = generation
+        await begin()
+        defer { end() }
+        guard started == generation else { throw CancellationError() }
+        try Task.checkCancellation()
+        return try await work()
     }
 
     /// Removes the visible dialog and all dialogs that wait.

@@ -540,3 +540,100 @@ final class TernChannelEOFTests: XCTestCase {
         XCTAssertThrowsError(try machine.sendChannelEOF(.init(recipientChannel: 2)))
     }
 }
+
+/// A key that signs outside the library.
+final class TernExternalKeyTests: XCTestCase {
+    private final class Delegate: NIOSSHClientUserAuthenticationDelegate {
+        let offer: NIOSSHUserAuthenticationOffer.Offer
+        init(_ offer: NIOSSHUserAuthenticationOffer.Offer) { self.offer = offer }
+
+        func nextAuthenticationType(
+            availableMethods: NIOSSHAvailableUserAuthenticationMethods,
+            nextChallengePromise: EventLoopPromise<NIOSSHUserAuthenticationOffer?>
+        ) {
+            nextChallengePromise.succeed(.init(username: "ana", serviceName: "", offer: self.offer))
+        }
+    }
+
+    /// Holds a signature request until the test answers it.
+    private final class Signer: @unchecked Sendable {
+        var payload: [UInt8] = []
+        var promise: EventLoopPromise<[UInt8]>?
+    }
+
+    private func start(
+        _ key: NIOSSHPublicKey,
+        _ signer: Signer,
+        loop: EmbeddedEventLoop
+    ) throws -> EventLoopFuture<SSHMessage.UserAuthRequestMessage?> {
+        let delegate = Delegate(
+            .externalKey(
+                .init(publicKey: key) { payload, promise in
+                    signer.payload = payload
+                    signer.promise = promise
+                }
+            )
+        )
+        var machine = UserAuthenticationStateMachine(
+            role: .client(.init(userAuthDelegate: delegate, serverAuthDelegate: AcceptAllHostKeysDelegate())),
+            loop: loop,
+            sessionID: ByteBuffer(repeating: 7, count: 32)
+        )
+        machine.sendServiceRequest(try XCTUnwrap(machine.beginAuthentication()))
+        return try XCTUnwrap(try machine.receiveServiceAccept(.init(service: "ssh-userauth")))
+    }
+
+    func testTheRequestWaitsForEachKindOfSignature() throws {
+        let ed25519 = Curve25519.Signing.PrivateKey()
+        let p256 = P256.Signing.PrivateKey()
+        let p384 = P384.Signing.PrivateKey()
+        let p521 = P521.Signing.PrivateKey()
+        let cases: [(NIOSSHPrivateKey, ([UInt8]) throws -> Data)] = [
+            (.init(ed25519Key: ed25519), { try ed25519.signature(for: $0) }),
+            (.init(p256Key: p256), { try p256.signature(for: $0).rawRepresentation }),
+            (.init(p384Key: p384), { try p384.signature(for: $0).rawRepresentation }),
+            (.init(p521Key: p521), { try p521.signature(for: $0).rawRepresentation }),
+        ]
+        for (key, sign) in cases {
+            let loop = EmbeddedEventLoop()
+            let signer = Signer()
+            var message: SSHMessage.UserAuthRequestMessage?
+            try self.start(key.publicKey, signer, loop: loop).whenSuccess { message = $0 }
+            loop.run()
+            XCTAssertNil(message)
+            try XCTUnwrap(signer.promise).succeed(Array(sign(signer.payload)))
+            loop.run()
+            guard case .publicKey(.known(let sent, .some)) = message?.method else {
+                XCTFail("There is no signed request")
+                continue
+            }
+            XCTAssertEqual(sent, key.publicKey)
+            XCTAssertEqual(message?.username, "ana")
+            XCTAssertEqual(message?.service, "ssh-connection")
+        }
+    }
+
+    func testAWrongSignatureIsNotSent() throws {
+        let key = Curve25519.Signing.PrivateKey()
+        let other = Curve25519.Signing.PrivateKey()
+        for answer in [Array(try other.signature(for: Array("x".utf8))), [], [1, 2, 3]] {
+            let loop = EmbeddedEventLoop()
+            let signer = Signer()
+            let request = try self.start(NIOSSHPrivateKey(ed25519Key: key).publicKey, signer, loop: loop)
+            try XCTUnwrap(signer.promise).succeed(answer)
+            XCTAssertThrowsError(try request.wait()) {
+                XCTAssertEqual(($0 as? NIOSSHError)?.type, .invalidUserAuthSignature)
+            }
+        }
+    }
+
+    func testTheSignerCanFail() throws {
+        struct Refusal: Error {}
+        let loop = EmbeddedEventLoop()
+        let signer = Signer()
+        let request = try self.start(
+            NIOSSHPrivateKey(p256Key: .init()).publicKey, signer, loop: loop)
+        try XCTUnwrap(signer.promise).fail(Refusal())
+        XCTAssertThrowsError(try request.wait()) { XCTAssertTrue($0 is Refusal) }
+    }
+}

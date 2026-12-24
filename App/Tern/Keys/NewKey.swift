@@ -1,11 +1,12 @@
 import SwiftUI
 import TernCore
 
-/// Creates or imports a key. The view closes itself when the key is ready.
+/// Creates or imports a key, or adds a security key. The view closes itself when the key is ready.
 struct NewKey: View {
     enum Method: String, CaseIterable, Identifiable {
         case create = "Create"
         case importing = "Import"
+        case hardware = "Security Key"
         var id: Self { self }
     }
 
@@ -22,6 +23,7 @@ struct NewKey: View {
             switch method {
             case .create: CreateKeyForm(method: $method, onCreated: onCreated)
             case .importing: ImportKeyForm(method: $method, onCreated: onCreated)
+            case .hardware: HardwareKeyForm(method: $method, onCreated: onCreated)
             }
         }
         .navigationTitle("New Key")
